@@ -24,6 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate inputs
+        id: inputs
         run: |
           version=$(sed -n 's/^androidVersionName=//p' gradle.properties)
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
@@ -31,11 +32,22 @@ jobs:
             exit 1
           fi
           shasum -a 256 -c docs/rules.sha256
+          echo "gradle-cache=$HOME/.gradle/caches" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
+      # setup-java hashes gradle.properties, including each APK version bump.
+      # Seed a miss with the last successful cache. Gradle still resolves changes.
+      - name: Reuse dependencies from the previous Gradle build
+        if: steps.java.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.inputs.outputs.gradle-cache }}
+          key: setup-java-${{ runner.os }}-x64-gradle-${{ github.sha }}
+          restore-keys: setup-java-${{ runner.os }}-x64-gradle-
       - name: Cache the pinned Android native library
         id: libbox
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
