@@ -4,7 +4,7 @@
 
 ## 本地构建
 
-在 macOS 或 Linux 安装 JDK 17、Go 1.26.0、Android SDK Command-line Tools、Bash、curl、tar、shasum。确保 `JAVA_HOME` 和 `ANDROID_HOME` 指向对应安装目录，`java`、`javac`、`go` 已加入 PATH。macOS 可以用 `/usr/libexec/java_home -v 17` 查找 JDK。
+在 macOS 或 Linux 安装 JDK 17、Go 1.26.0、Android SDK Command-line Tools、Bash、Python 3、curl、tar 和 shasum。确保 `JAVA_HOME` 和 `ANDROID_HOME` 指向对应安装目录，`java`、`javac`、`go` 已加入 PATH。macOS 可以用 `/usr/libexec/java_home -v 17` 查找 JDK。
 
 ```sh
 git clone https://github.com/wojustme/TunneLight.git
@@ -19,7 +19,7 @@ shasum -a 256 -c docs/rules.sha256
 scripts/package-test.sh
 ```
 
-[内核脚本](scripts/build-libbox.sh) 会校验 sing-box v1.14.9 源码的 SHA-256，用固定版本源码依赖的 gomobile 编译 arm64 AAR，启用 gVisor 与 uTLS，原生库按 16 KiB 页对齐。首次构建后可以复用 `app/libs/libbox.aar`，内核版本或构建参数改变时需要重建。
+[内核脚本](scripts/build-libbox.sh) 会校验 sing-box v1.14.9 源码的 SHA-256，用固定版本源码依赖的 gomobile 编译 arm64 AAR，启用 gVisor 与 uTLS，原生库按 16 KiB 页对齐。从 0.1.0 升级源码时请重新运行脚本，旧版 AAR 缺少内存回收接口。之后可复用 `app/libs/libbox.aar`，内核版本、构建脚本或 [Android 内核源码](scripts/libbox) 变更时需要重建。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -39,8 +39,8 @@ scripts/package-test.sh
 
 ## 维护者发布流程
 
-1. 修改 [gradle.properties](gradle.properties) 中的 `androidVersionName` 并递增 `androidVersionCode`。版本名采用三段数字，例如 0.1.1。
-2. 在 `docs/releases/v0.1.1.md` 编写说明。缺少说明文件时采用 GitHub 自动生成的发布记录。
+1. 修改 [gradle.properties](gradle.properties) 中的 `androidVersionName` 并递增 `androidVersionCode`。版本名采用三段数字，例如 0.1.2。
+2. 在 `docs/releases/v0.1.2.md` 编写说明。缺少说明文件时采用 GitHub 自动生成的发布记录。
 3. 合入 main 并检查构建结果。在待发布的提交上执行以下命令。请勿重复使用或移动已发布的标签。
 
 ```sh
@@ -75,4 +75,4 @@ shasum -a 256 -c SHA256SUMS
 - [ui](app/src/main/java/app/tunnelight/ui) 包含连接、规则、诊断和设置四个页面。
 - [data](app/src/main/java/app/tunnelight/data) 处理协议解析、订阅、规则、加密存储和内核配置生成。
 - [vpn](app/src/main/java/app/tunnelight/vpn) 实现独立 VPN 进程、网络适配、通知、磁贴和连接事件。
-- [单元测试](app/src/test/java/app/tunnelight/data/CoreTest.kt) 和[模拟器回环测试](docs/verification.md)覆盖配置处理和转发路径。
+- [单元测试](app/src/test/java/app/tunnelight/data) 和[模拟器回环测试](docs/verification.md)覆盖配置处理和转发路径。

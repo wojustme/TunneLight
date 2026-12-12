@@ -205,6 +205,8 @@ private fun ColumnScope.Picker(vm: LightModel, p: Profile) {
     var sort by remember { mutableStateOf(false) }
     val up = vm.tunnel.stage == Stage.UP
     val delays = if (up) vm.tunnel.delays else vm.tcp
+    val group = remember(p.nodes, source) { p.nodes.forSource(source) }
+    DisposableEffect(vm, source, vm.tunnel.stage.active) { onDispose { vm.cancelTcpTest() } }
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -219,19 +221,32 @@ private fun ColumnScope.Picker(vm: LightModel, p: Profile) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { sort = !sort }) { Text(if (sort) "按原顺序" else "按延迟排序") }
         Spacer(Modifier.weight(1f))
-        TextButton(
-            enabled = !vm.testing && (up || !vm.tunnel.stage.active),
-            onClick = { vm.test() },
-        ) {
-            Text(if (vm.testing) "检测中…" else if (up) "代理测速" else "TCP 测速")
+        if (up) {
+            TextButton(enabled = !vm.proxyTesting, onClick = vm::testProxy) {
+                Text(if (vm.proxyTesting) "检测中…" else "代理测速")
+            }
+        } else if (vm.tcpTesting) {
+            TextButton(onClick = vm::cancelTcpTest) { Text("取消测速") }
+        } else {
+            TextButton(
+                enabled = !vm.tunnel.stage.active && group.isNotEmpty(),
+                onClick = { vm.testTcp(source) },
+            ) {
+                Text("TCP 测速")
+            }
         }
     }
-    Caption(if (up) "经代理发起请求。未返回结果的节点显示未测速。" else "未连接时仅测 TCP 握手时间，无法验证代理是否可用。")
+    Caption(
+        when {
+            up -> "经代理发起请求。未返回结果的节点显示未测速。"
+            vm.tcpTesting -> "已检测 ${group.count { it.id in delays }} / ${group.size} 个节点，关闭列表将停止测速。"
+            else -> "仅测当前分组的 TCP 握手时间，无法验证代理是否可用。"
+        }
+    )
     val nodes =
-        remember(p.nodes, source, sort, delays) {
-            val list = p.nodes.filter { source.isBlank() || it.origin == source }
-            if (sort) list.sortedBy { delays[it.id]?.takeIf { ms -> ms > 0 } ?: Int.MAX_VALUE }
-            else list
+        remember(group, sort, delays) {
+            if (sort) group.sortedBy { delays[it.id]?.takeIf { ms -> ms > 0 } ?: Int.MAX_VALUE }
+            else group
         }
     LazyColumn(
         Modifier.weight(1f, fill = false),

@@ -20,8 +20,6 @@ import app.tunnelight.vpn.Stage
 import app.tunnelight.vpn.Tunnel
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -33,7 +31,7 @@ class MainActivity : ComponentActivity(), ServiceConnection {
     private val callback =
         Messenger(
             Handler(Looper.getMainLooper()) { m ->
-                if (m.what == BoxVpnService.UPDATE) vm.tunnel = Tunnel.unpack(m.data)
+                if (m.what == BoxVpnService.UPDATE) vm.tunnel = Tunnel.unpack(m.data, vm.tunnel)
                 true
             }
         )
@@ -107,6 +105,7 @@ class MainActivity : ComponentActivity(), ServiceConnection {
     }
 
     override fun onStop() {
+        vm.cancelTcpTest()
         if (bound) unbindService(this)
         vm.endpoint = null
         bound = false
@@ -162,7 +161,15 @@ class LightModel(app: Application) : AndroidViewModel(app) {
     var importError by mutableStateOf("")
     var backupPass = ""
     var tcp by mutableStateOf<Map<String, Int>>(emptyMap())
-    var testing by mutableStateOf(false)
+        private set
+
+    var proxyTesting by mutableStateOf(false)
+        private set
+
+    private var tcpJob by mutableStateOf<Job?>(null)
+    val tcpTesting: Boolean
+        get() = tcpJob != null
+
     private val importGeneration = AtomicInteger()
     private val context
         get() = getApplication<Application>()
@@ -309,45 +316,43 @@ class LightModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun test() {
-        if (testing) return
-        testing = true
+    fun testProxy() {
+        if (proxyTesting || tunnel.stage != Stage.UP) return
+        proxyTesting = true
         viewModelScope.launch {
             try {
-                if (tunnel.stage == Stage.UP) {
-                    send(BoxVpnService.TEST)
-                    delay(6500)
-                } else {
-                    val nodes = profile.nodes
-                    tcp = emptyMap()
-                    val limited = Dispatchers.IO.limitedParallelism(8)
-                    nodes
-                        .map { node ->
-                            async(limited) {
-                                val start = SystemClock.elapsedRealtime()
-                                val elapsed =
-                                    runCatching {
-                                            Socket().use {
-                                                it.connect(
-                                                    InetSocketAddress(node.host, node.port),
-                                                    3000,
-                                                )
-                                            }
-                                            (SystemClock.elapsedRealtime() - start)
-                                                .toInt()
-                                                .coerceAtLeast(1)
-                                        }
-                                        .getOrDefault(-1)
-                                node.id to elapsed
-                            }
-                        }
-                        .awaitAll()
-                        .also { tcp = it.toMap() }
-                }
+                send(BoxVpnService.TEST)
+                delay(6500)
             } finally {
-                testing = false
+                proxyTesting = false
             }
         }
+    }
+
+    fun testTcp(source: String) {
+        if (tcpTesting || tunnel.stage.active) return
+        val nodes = profile.nodes.forSource(source)
+        if (nodes.isEmpty()) return
+        tcp =
+            if (source.isEmpty()) emptyMap()
+            else buildMap {
+                for (node in profile.nodes) {
+                    if (node.origin != source) tcp[node.id]?.let { put(node.id, it) }
+                }
+            }
+        tcpJob =
+            viewModelScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    TcpProbe.run(nodes) { batch -> tcp = tcp + batch }
+                } finally {
+                    if (tcpJob === coroutineContext[Job]) tcpJob = null
+                }
+            }
+        tcpJob?.start()
+    }
+
+    fun cancelTcpTest() {
+        tcpJob?.cancel()
+        tcpJob = null
     }
 }

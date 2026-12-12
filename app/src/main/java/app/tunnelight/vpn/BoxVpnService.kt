@@ -19,7 +19,8 @@ import app.tunnelight.data.Profile
 import app.tunnelight.data.Storage
 import io.nekohasekai.libbox.*
 import java.io.File
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.*
@@ -46,12 +47,19 @@ class BoxVpnService : VpnService(), CommandServerHandler {
         }
     }
 
-    private val queue = Executors.newSingleThreadScheduledExecutor()
+    private val queue = ScheduledThreadPoolExecutor(1).apply {
+        removeOnCancelPolicy = true
+        executeExistingDelayedTasksAfterShutdownPolicy = false
+    }
+    private var idleTrim: ScheduledFuture<*>? = null
+    private var pendingStats: ScheduledFuture<*>? = null
+    private var lastSent: Tunnel? = null
     private val epoch = AtomicLong()
     private val platform by lazy {
         AndroidPlatform(this) { available -> submit { networkChanged(available) } }
     }
     private val folder by lazy { File(noBackupFilesDir, "box").apply { mkdirs() } }
+    private val storage by lazy { Storage(this) }
     private var server: CommandServer? = null
     private var client: Monitor? = null
     private var observer: Messenger? = null
@@ -75,6 +83,8 @@ class BoxVpnService : VpnService(), CommandServerHandler {
                 when (message.what) {
                     REGISTER ->
                         submit {
+                            idleTrim?.cancel(false)
+                            lastSent = null
                             observer = endpoint
                             publish()
                             subscribe()
@@ -103,12 +113,34 @@ class BoxVpnService : VpnService(), CommandServerHandler {
         if (intent.action == WATCH) control.binder else super.onBind(intent)
 
     override fun onUnbind(intent: Intent): Boolean {
-        if (intent.action == WATCH)
-            submit {
-                observer = null
-                unsubscribe()
+        if (intent.action != WATCH) return super.onUnbind(intent)
+        submit { detach() }
+        // Keep the cached Messenger eligible for onRebind and a subsequent
+        // onUnbind while the system's separate VPN binding keeps us alive.
+        return true
+    }
+
+    private fun detach() {
+        observer = null
+        lastSent = null
+        unsubscribe()
+        scheduleIdleTrim()
+    }
+
+    // Avoid paging out hot code during a transfer. Check only a few times after
+    // UI detach or a tile start, without a permanent background subscription.
+    private fun scheduleIdleTrim(attempts: Int = 4) {
+        idleTrim?.cancel(false)
+        if (observer != null || accepted == null || queue.isShutdown) return
+        val box = server ?: return
+        val before = box.transferredBytes()
+        if (before < 0) return
+        idleTrim = queue.schedule({
+            if (observer == null && state.stage == Stage.UP && server === box) {
+                if (box.transferredBytes() == before) Libbox.trimIdleMemory()
+                else if (attempts > 1) scheduleIdleTrim(attempts - 1)
             }
-        return false
+        }, 8, TimeUnit.SECONDS)
     }
 
     override fun onCreate() {
@@ -182,7 +214,7 @@ class BoxVpnService : VpnService(), CommandServerHandler {
         var problem = "无法读取配置，请重新导入节点"
         try {
             check(prepare(this) == null)
-            val profile = Storage(this).load()
+            val profile = storage.load()
             check(profile.nodes.isNotEmpty())
             if (previous == null) {
                 problem = "未检测到可用网络，请联网后重试"
@@ -220,6 +252,7 @@ class BoxVpnService : VpnService(), CommandServerHandler {
                 )
             change(Stage.UP)
             if (platform.hasUnderlyingNetwork()) subscribe() else networkChanged(false)
+            scheduleIdleTrim()
         } catch (e: Exception) {
             if (epoch.get() != token) return
             android.util.Log.w(
@@ -272,11 +305,16 @@ class BoxVpnService : VpnService(), CommandServerHandler {
             Monitor({ platform.profile }) { mutate ->
                 submit {
                     if (generation == stream && state.stage == Stage.UP) {
+                        val previous = state
                         state = mutate(state)
-                        if (clearedAt > 0)
+                        if (clearedAt > 0 && state.history !== previous.history)
                             state =
                                 state.copy(history = state.history.filter { it.time > clearedAt })
-                        publish()
+                        if (state != previous && pendingStats == null && !queue.isShutdown) {
+                            // Merge bursty connection and latency callbacks. Commands and
+                            // state changes still publish immediately.
+                            pendingStats = queue.schedule({ publish() }, 120, TimeUnit.MILLISECONDS)
+                        }
                     }
                 }
             }
@@ -292,17 +330,21 @@ class BoxVpnService : VpnService(), CommandServerHandler {
 
     private fun unsubscribe() {
         stream++
+        pendingStats?.cancel(false)
+        pendingStats = null
         runCatching { client?.stop() }
         client = null
     }
 
     private fun publish() {
+        pendingStats?.cancel(false)
+        pendingStats = null
         val target = observer ?: return
         try {
-            target.send(Message.obtain(null, UPDATE).apply { data = state.bundle() })
+            target.send(Message.obtain(null, UPDATE).apply { data = state.bundle(lastSent) })
+            lastSent = state
         } catch (_: RemoteException) {
-            observer = null
-            unsubscribe()
+            detach()
         }
     }
 
@@ -321,6 +363,7 @@ class BoxVpnService : VpnService(), CommandServerHandler {
             runCatching { server?.resetNetwork() }
             change(Stage.UP)
             subscribe()
+            scheduleIdleTrim()
         } else if (!available && state.stage == Stage.UP) {
             state = state.copy(up = 0, down = 0)
             change(Stage.RECOVERING)
@@ -336,6 +379,8 @@ class BoxVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun release() {
+        idleTrim?.cancel(false)
+        idleTrim = null
         networkEpoch++
         unsubscribe()
         runCatching { server?.closeService() }

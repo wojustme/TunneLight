@@ -37,11 +37,11 @@ TunneLight 是一款基于 Kotlin、Jetpack Compose 和 sing-box 的 Android VPN
 - 只在用户主动操作时读取剪贴板或开启相机。HTTPS 订阅不跟随重定向，单次响应限制为 6 MiB，超时 22 秒，合计最多 1,500 个节点。
 - 节点与订阅凭据保存在应用私有空间，使用 Android Keystore 和 AES-GCM。**导出的加密备份包含凭据**，请保管好文件和独立密码。
 - 诊断页只在内存中保留最近 60 条内核上报的连接。未形成连接的 DNS 拒绝可能不会出现在列表中。
-- 本地 DoH 使用阿里 DNS，远端 DoH 经代理访问 Cloudflare。自动选点每 10 分钟请求一次 `www.gstatic.com/generate_204`。断开时的 TCP 测速只检查端口连通性。
+- 本地 DoH 使用阿里 DNS，远端 DoH 经代理访问 Cloudflare。自动选点每 10 分钟请求一次 `www.gstatic.com/generate_204`。断开时的 TCP 测速只检查当前分组的端口连通性，最多同时测试 8 个节点。结果分批显示，关闭列表或退到后台会取消测速。
 
 ## 开发与验证
 
-克隆项目后准备 JDK 17、Go 1.26.0、Android SDK 35、Build Tools 35.0.0 和 NDK 27.2.12479018。设置 `ANDROID_HOME` 后运行以下命令。
+克隆项目后准备 JDK 17、Go 1.26.0、Python 3、Android SDK 35、Build Tools 35.0.0 和 NDK 27.2.12479018。设置 `ANDROID_HOME` 后运行以下命令。
 
 ```sh
 scripts/build-libbox.sh
@@ -51,7 +51,7 @@ scripts/package-test.sh
 
 [构建与发布指南](READMD.md) 包括工具链安装、签名校验、GitHub Actions 和发版步骤。[交互图](docs/interactions.html)与[可点击原型](docs/prototype.html)下载后可在浏览器离线打开，原型使用演示数据。
 
-**当前限制**　0.1.0 已在 Android 15 arm64 模拟器上验证四类协议的本机转发、拦截撤销与离线重试。独立 VPN 进程后台空闲一分钟时测得 72.1 MiB PSS，高于原定目标。长期稳定性、真机蜂窝切换和耗电仍需验证。详见[测试范围](docs/verification.md)。
+**0.1.1 实测**　在同一台 Android 15 arm64 模拟器上切换 5 个本地节点、添加并撤销规则，回到桌面空闲 60 秒。独立 VPN 进程的 PSS 从 0.1.0 的 67.1 MiB 降至 36.4 MiB，主要减少的是原生库映射。再次请求成功后为 46.6 MiB。真机切网、长期稳定性与耗电仍需验证。详见[测试条件与结果](docs/verification.md)。
 
 ## 许可与致谢
 

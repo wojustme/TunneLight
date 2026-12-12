@@ -52,7 +52,9 @@ data class Tunnel(
     val history: List<RequestRow> = emptyList(),
     val lastProbe: Long = 0,
 ) {
-    fun bundle() =
+    // REGISTER always gets a full snapshot. Subsequent updates on the same
+    // Messenger omit unchanged lists; an explicitly empty list means clear.
+    fun bundle(previous: Tunnel?) =
         Bundle().apply {
             putString("stage", stage.name)
             putLong("revision", revision)
@@ -60,14 +62,16 @@ data class Tunnel(
             putLong("lastProbe", lastProbe)
             putString("error", error)
             putLongArray("rates", longArrayOf(down, up, total))
-            putBundle("delays", Bundle().apply { delays.forEach { (k, v) -> putInt(k, v) } })
-            putParcelableArrayList("history", ArrayList(history.map(RequestRow::pack)))
+            if (delays !== previous?.delays)
+                putBundle("delays", Bundle().apply { delays.forEach { (k, v) -> putInt(k, v) } })
+            if (history !== previous?.history)
+                putParcelableArrayList("history", ArrayList(history.map(RequestRow::pack)))
         }
 
     companion object {
         @Suppress("DEPRECATION")
-        fun unpack(b: Bundle): Tunnel {
-            val d = b.getBundle("delays")!!
+        fun unpack(b: Bundle, previous: Tunnel): Tunnel {
+            val d = b.getBundle("delays")
             val r = b.getLongArray("rates")!!
             return Tunnel(
                 Stage.valueOf(b.getString("stage")!!),
@@ -77,8 +81,9 @@ data class Tunnel(
                 r[0],
                 r[1],
                 r[2],
-                d.keySet().associateWith(d::getInt),
-                b.getParcelableArrayList<Bundle>("history").orEmpty().map(RequestRow::unpack),
+                d?.let { it.keySet().associateWith(it::getInt) } ?: previous.delays,
+                b.getParcelableArrayList<Bundle>("history")?.map(RequestRow::unpack)
+                    ?: previous.history,
                 b.getLong("lastProbe"),
             )
         }
@@ -91,6 +96,8 @@ internal class Monitor(
     private val profile: () -> Profile,
     private val update: ((Tunnel) -> Tunnel) -> Unit,
 ) : CommandClientHandler {
+    // A node list change creates a new Monitor. Hot selector changes keep this index valid.
+    private val labels by lazy { profile().nodes.associate { it.id to it.name } }
     private val client =
         Libbox.newCommandClient(
             this,
@@ -153,15 +160,14 @@ internal class Monitor(
             val app = if (names != null && names.hasNext()) names.next() else c.network.uppercase()
             val target =
                 when {
-                    c.outboundType in setOf("block", "reject") || c.outbound == BLOCK -> BLOCK
+                    c.outboundType == BLOCK || c.outboundType == "reject" || c.outbound == BLOCK -> BLOCK
                     c.outboundType == DIRECT || c.outbound == DIRECT -> DIRECT
                     else -> c.outbound
                 }
             val label =
                 when {
-                    target in actions || target == AUTO || p.nodes.any { it.id == target } ->
-                        p.label(target)
-                    else -> "未知出口"
+                    target in actions || target == AUTO -> p.label(target)
+                    else -> labels[target] ?: "未知出口"
                 }
             val reason = c.rule.take(96).ifBlank { "默认出口" }
             rows +=
