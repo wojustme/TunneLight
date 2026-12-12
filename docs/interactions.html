@@ -1,0 +1,237 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TunneLight · Android 交互图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#0f172a;background:#f6f8fa;font-family:system-ui,"PingFang SC",sans-serif}main{max-width:1352px;margin:auto;padding:36px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header{padding:4px 0 24px;border-bottom:1px solid #dce5eb}h1{font-size:26px;letter-spacing:-1px;margin:0}h1 span{font-weight:400;color:#52637a;margin-left:16px;font-size:19px}a{color:#006c59;text-decoration:none;font-size:14px}a:hover{text-decoration:underline}.diagram-container{overflow-x:auto;margin-top:24px;border-radius:10px;background:white}svg{display:block;min-width:1280px;width:100%}svg text{font-family:system-ui,"PingFang SC",sans-serif}section{margin-bottom:32px}footer{font-size:14px;color:#536277} @media(max-width:700px){main{padding:16px}}@media print{main{padding:0}header,footer{display:none}section{break-after:page}.diagram-container{margin:0;overflow:visible}svg{min-width:0}@page{size:landscape;margin:8mm}}
+</style></head><body><main><header><h1>TunneLight<span>Android 交互图</span></h1><nav><a href="#first">01　首次连接</a><a href="#route">02　分流调整</a><a href="#recovery">03　异常恢复</a></nav></header>
+<section id="first"><div class="diagram-container" tabindex="0"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="interactions-first-title interactions-first-desc">
+<title id="interactions-first-title">从空白首页到首次连接</title><desc id="interactions-first-desc">导入只保存节点。用户点连接后，才申请系统 VPN 权限。</desc>
+<defs><marker id="ar1" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#52637A"/></marker></defs>
+<rect x="0" y="0" width="1280" height="720" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="48" y="44" font-size="12" font-weight="700" text-anchor="start" fill="#08755F">TUNNELIGHT    /    01     —     ANDROID</text>
+<text x="48" y="88" font-size="28" font-weight="700" text-anchor="start" fill="#0F172A">从空白首页到首次连接</text>
+<text x="1232" y="84" font-size="16" font-weight="400" text-anchor="end" fill="#52637A">导入只保存节点。用户点连接后，才申请系统 VPN 权限。</text>
+<path d="M48 112H1232 M48 648H1232" stroke="#DEE7EC"/>
+<line x1="372" y1="400" x2="484" y2="400" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar1)"/>
+<rect x="376" y="360" width="104" height="28" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="428" y="384" font-size="12" font-weight="600" text-anchor="middle" fill="#52637A">导入后点连接</text>
+<line x1="796" y1="400" x2="908" y2="400" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar1)"/>
+<rect x="800" y="360" width="104" height="28" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="852" y="384" font-size="12" font-weight="600" text-anchor="middle" fill="#52637A">允许并连接</text>
+<text x="216" y="152" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">01　导入节点</text>
+<rect x="72" y="176" width="288" height="448" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="1"/>
+<rect x="76" y="180" width="280" height="440" rx="24" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="96" y="204" font-size="12" font-weight="600" text-anchor="start" fill="#0F172A">09:42</text>
+<text x="336" y="204" font-size="12" font-weight="600" text-anchor="end" fill="#0F172A">5G    ▰</text>
+<text x="92" y="240" font-size="16" font-weight="700" text-anchor="start" fill="#0F172A">TunneLight</text>
+<rect x="92" y="572" width="56" height="32" rx="16" fill="#D0F7EB" stroke="none" stroke-width="1"/>
+<text x="120" y="592" font-size="12" font-weight="650" text-anchor="middle" fill="#08755F">连接</text>
+<text x="184" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">规则</text>
+<text x="248" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">诊断</text>
+<text x="312" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">设置</text>
+<rect x="92" y="260" width="248" height="240" rx="16" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<circle cx="216" cy="328" r="40" fill="#ECFDF5"/>
+<text x="216" y="338" font-size="28" font-weight="500" text-anchor="middle" fill="#08755F">＋</text>
+<text x="216" y="404" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">添加第一个节点</text>
+<text x="216" y="432" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">支持单节点链接与订阅</text>
+<rect x="92" y="512" width="248" height="40" rx="10" fill="#08755F" stroke="none" stroke-width="1"/>
+<text x="216" y="537" font-size="12" font-weight="650" text-anchor="middle" fill="#FFFFFF">导入节点</text>
+<text x="640" y="152" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">02　连接前确认</text>
+<rect x="496" y="176" width="288" height="448" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="1"/>
+<rect x="500" y="180" width="280" height="440" rx="24" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="520" y="204" font-size="12" font-weight="600" text-anchor="start" fill="#0F172A">09:42</text>
+<text x="760" y="204" font-size="12" font-weight="600" text-anchor="end" fill="#0F172A">5G    ▰</text>
+<text x="516" y="240" font-size="16" font-weight="700" text-anchor="start" fill="#0F172A">TunneLight</text>
+<rect x="516" y="260" width="248" height="60" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="1"/>
+<text x="528" y="284" font-size="12" font-weight="650" text-anchor="start" fill="#08755F">东京 · 01</text>
+<text x="528" y="304" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">VLESS   /   已导入</text>
+<text x="752" y="284" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">主节点</text>
+<rect x="512" y="352" width="256" height="244" rx="20" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="532" y="392" font-size="16" font-weight="650" text-anchor="start" fill="#0F172A">允许建立 VPN 连接？</text>
+<text x="532" y="428" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">系统将显示连接请求。请确认</text>
+<text x="532" y="448" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">信任节点来源后再继续。</text>
+<text x="640" y="488" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">Android 系统授权示意</text>
+<rect x="516" y="508" width="248" height="40" rx="10" fill="#08755F" stroke="none" stroke-width="1"/>
+<text x="640" y="533" font-size="12" font-weight="650" text-anchor="middle" fill="#FFFFFF">允许</text>
+<text x="640" y="576" font-size="12" font-weight="600" text-anchor="middle" fill="#08755F">暂不连接</text>
+<text x="1064" y="152" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">03　核对实际状态</text>
+<rect x="920" y="176" width="288" height="448" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="1"/>
+<rect x="924" y="180" width="280" height="440" rx="24" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="944" y="204" font-size="12" font-weight="600" text-anchor="start" fill="#0F172A">09:42</text>
+<text x="1184" y="204" font-size="12" font-weight="600" text-anchor="end" fill="#0F172A">5G    ▰</text>
+<text x="940" y="240" font-size="16" font-weight="700" text-anchor="start" fill="#0F172A">TunneLight</text>
+<rect x="940" y="572" width="56" height="32" rx="16" fill="#D0F7EB" stroke="none" stroke-width="1"/>
+<text x="968" y="592" font-size="12" font-weight="650" text-anchor="middle" fill="#08755F">连接</text>
+<text x="1032" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">规则</text>
+<text x="1096" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">诊断</text>
+<text x="1160" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">设置</text>
+<rect x="940" y="260" width="248" height="144" rx="16" fill="#ECFDF5" stroke="#A5E9CE" stroke-width="1"/>
+<circle cx="1064" cy="312" r="32" fill="#10B981"/>
+<text x="1064" y="322" font-size="28" font-weight="600" text-anchor="middle" fill="#0F172A">✓</text>
+<text x="1064" y="372" font-size="16" font-weight="650" text-anchor="middle" fill="#08755F">隧道已建立</text>
+<text x="1064" y="392" font-size="12" font-weight="middle" text-anchor="start" fill="#52637A">节点可达性待验证</text>
+<rect x="940" y="416" width="248" height="60" rx="12" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="952" y="440" font-size="12" font-weight="650" text-anchor="start" fill="#0F172A">东京 · 01</text>
+<text x="952" y="460" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">点按切换或检测节点</text>
+<text x="1176" y="440" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">未测速</text>
+<rect x="940" y="496" width="248" height="40" rx="10" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="1064" y="521" font-size="12" font-weight="650" text-anchor="middle" fill="#08755F">规则分流     /     全局代理     /     全局直连</text>
+<text x="48" y="688" font-size="16" font-weight="500" text-anchor="start" fill="#52637A">导入失败可以原地修改。取消授权后保留已导入的节点，不自动重试。</text>
+<text x="1232" y="688" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">01   /   03</text>
+</svg></div></section>
+<section id="route"><div class="diagram-container" tabindex="0"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="interactions-route-title interactions-route-desc">
+<title id="interactions-route-title">从一条请求调整分流</title><desc id="interactions-route-desc">先确认影响范围，再用下一次请求验证出口。</desc>
+<defs><marker id="ar2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#52637A"/></marker></defs>
+<rect x="0" y="0" width="1280" height="720" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="48" y="44" font-size="12" font-weight="700" text-anchor="start" fill="#08755F">TUNNELIGHT    /    02     —     ANDROID</text>
+<text x="48" y="88" font-size="28" font-weight="700" text-anchor="start" fill="#0F172A">从一条请求调整分流</text>
+<text x="1232" y="84" font-size="16" font-weight="400" text-anchor="end" fill="#52637A">先确认影响范围，再用下一次请求验证出口。</text>
+<path d="M48 112H1232 M48 648H1232" stroke="#DEE7EC"/>
+<line x1="372" y1="400" x2="484" y2="400" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar2)"/>
+<rect x="376" y="360" width="104" height="28" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="428" y="384" font-size="12" font-weight="600" text-anchor="middle" fill="#52637A">点按记录</text>
+<line x1="796" y1="400" x2="908" y2="400" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar2)"/>
+<rect x="800" y="360" width="104" height="28" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="852" y="384" font-size="12" font-weight="600" text-anchor="middle" fill="#52637A">保存后再访问</text>
+<text x="216" y="152" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">01　找出请求</text>
+<rect x="72" y="176" width="288" height="448" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="1"/>
+<rect x="76" y="180" width="280" height="440" rx="24" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="96" y="204" font-size="12" font-weight="600" text-anchor="start" fill="#0F172A">09:42</text>
+<text x="336" y="204" font-size="12" font-weight="600" text-anchor="end" fill="#0F172A">5G    ▰</text>
+<text x="92" y="240" font-size="16" font-weight="700" text-anchor="start" fill="#0F172A">分流诊断</text>
+<text x="120" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">连接</text>
+<text x="184" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">规则</text>
+<rect x="220" y="572" width="56" height="32" rx="16" fill="#D0F7EB" stroke="none" stroke-width="1"/>
+<text x="248" y="592" font-size="12" font-weight="650" text-anchor="middle" fill="#08755F">诊断</text>
+<text x="312" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">设置</text>
+<text x="216" y="280" font-size="12" font-weight="600" text-anchor="middle" fill="#52637A">全部　　代理　　直连　　拦截</text>
+<rect x="92" y="304" width="248" height="60" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="1"/>
+<text x="104" y="328" font-size="12" font-weight="650" text-anchor="start" fill="#08755F">cdn.example.org</text>
+<text x="104" y="348" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">09:41:12  ·  默认出口</text>
+<text x="328" y="328" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">东京</text>
+<rect x="92" y="376" width="248" height="60" rx="12" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="104" y="400" font-size="12" font-weight="650" text-anchor="start" fill="#0F172A">news.example.org</text>
+<text x="104" y="420" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">09:41:08  ·  默认出口</text>
+<text x="328" y="400" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">东京</text>
+<rect x="92" y="448" width="248" height="60" rx="12" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="104" y="472" font-size="12" font-weight="650" text-anchor="start" fill="#0F172A">ads.example.net</text>
+<text x="104" y="492" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">09:40:58  ·  自定义规则</text>
+<text x="328" y="472" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">拦截</text>
+<text x="640" y="152" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">02　选择范围和去向</text>
+<rect x="496" y="176" width="288" height="448" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="1"/>
+<rect x="500" y="180" width="280" height="440" rx="24" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="520" y="204" font-size="12" font-weight="600" text-anchor="start" fill="#0F172A">09:42</text>
+<text x="760" y="204" font-size="12" font-weight="600" text-anchor="end" fill="#0F172A">5G    ▰</text>
+<text x="516" y="240" font-size="16" font-weight="700" text-anchor="start" fill="#0F172A">分流诊断</text>
+<rect x="516" y="264" width="248" height="60" rx="12" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="528" y="288" font-size="12" font-weight="650" text-anchor="start" fill="#0F172A">cdn.example.org</text>
+<text x="528" y="308" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">09:41:12  ·  默认出口</text>
+<text x="752" y="288" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">东京</text>
+<rect x="500" y="344" width="280" height="276" rx="24" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="640" y="380" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">调整分流</text>
+<text x="640" y="412" font-size="16" font-weight="600" text-anchor="middle" fill="#08755F">cdn.example.org</text>
+<text x="520" y="448" font-size="12" font-weight="650" text-anchor="start" fill="#08755F">✓  仅此域名</text>
+<text x="640" y="448" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">○  包含子域名</text>
+<rect x="516" y="468" width="248" height="40" rx="10" fill="#ECFDF5" stroke="none" stroke-width="1"/>
+<text x="640" y="493" font-size="12" font-weight="650" text-anchor="middle" fill="#08755F">直连     /     默认代理     /     拦截</text>
+<rect x="516" y="536" width="248" height="40" rx="10" fill="#08755F" stroke="none" stroke-width="1"/>
+<text x="640" y="561" font-size="12" font-weight="650" text-anchor="middle" fill="#FFFFFF">保存规则</text>
+<text x="1064" y="152" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">03　复查新请求</text>
+<rect x="920" y="176" width="288" height="448" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="1"/>
+<rect x="924" y="180" width="280" height="440" rx="24" fill="#F6F8FA" stroke="none" stroke-width="1"/>
+<text x="944" y="204" font-size="12" font-weight="600" text-anchor="start" fill="#0F172A">09:42</text>
+<text x="1184" y="204" font-size="12" font-weight="600" text-anchor="end" fill="#0F172A">5G    ▰</text>
+<text x="940" y="240" font-size="16" font-weight="700" text-anchor="start" fill="#0F172A">分流诊断</text>
+<text x="968" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">连接</text>
+<text x="1032" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">规则</text>
+<rect x="1068" y="572" width="56" height="32" rx="16" fill="#D0F7EB" stroke="none" stroke-width="1"/>
+<text x="1096" y="592" font-size="12" font-weight="650" text-anchor="middle" fill="#08755F">诊断</text>
+<text x="1160" y="592" font-size="12" font-weight="450" text-anchor="middle" fill="#52637A">设置</text>
+<rect x="940" y="268" width="248" height="60" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="1"/>
+<text x="952" y="292" font-size="12" font-weight="650" text-anchor="start" fill="#08755F">cdn.example.org</text>
+<text x="952" y="312" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">09:42:03  ·  新规则命中</text>
+<text x="1176" y="292" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">直连</text>
+<rect x="940" y="340" width="248" height="60" rx="12" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="952" y="364" font-size="12" font-weight="650" text-anchor="start" fill="#0F172A">cdn.example.org</text>
+<text x="952" y="384" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">09:41:12  ·  默认出口</text>
+<text x="1176" y="364" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">东京</text>
+<rect x="940" y="412" width="248" height="60" rx="12" fill="#FFFFFF" stroke="#DEE7EC" stroke-width="1"/>
+<text x="952" y="436" font-size="12" font-weight="650" text-anchor="start" fill="#0F172A">news.example.org</text>
+<text x="952" y="456" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">09:41:08  ·  默认出口</text>
+<text x="1176" y="436" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">东京</text>
+<rect x="940" y="496" width="248" height="40" rx="10" fill="#0F172A" stroke="none" stroke-width="1"/>
+<text x="1064" y="521" font-size="12" font-weight="650" text-anchor="middle" fill="#FFFFFF">已保存精确域名规则　　　　撤销</text>
+<text x="48" y="688" font-size="16" font-weight="500" text-anchor="start" fill="#52637A">全局模式会暂停规则分流。相同条件的规则更新原条目，撤销时还原其原有去向和顺序。</text>
+<text x="1232" y="688" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">02   /   03</text>
+</svg></div></section>
+<section id="recovery"><div class="diagram-container" tabindex="0"><svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="interactions-recovery-title interactions-recovery-desc">
+<title id="interactions-recovery-title">取消、断线与失败后的去向</title><desc id="interactions-recovery-desc">系统服务是状态来源。页面和通知只能显示已经确认的结果。</desc>
+<defs><marker id="ar3" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#52637A"/></marker></defs>
+<rect x="0" y="0" width="1280" height="720" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="48" y="44" font-size="12" font-weight="700" text-anchor="start" fill="#08755F">TUNNELIGHT    /    03     —     ANDROID</text>
+<text x="48" y="88" font-size="28" font-weight="700" text-anchor="start" fill="#0F172A">取消、断线与失败后的去向</text>
+<text x="1232" y="84" font-size="16" font-weight="400" text-anchor="end" fill="#52637A">系统服务是状态来源。页面和通知只能显示已经确认的结果。</text>
+<path d="M48 112H1232 M48 648H1232" stroke="#DEE7EC"/>
+<text x="48" y="152" font-size="12" font-weight="650" text-anchor="start" fill="#08755F">正常连接</text>
+<line x1="248" y1="220" x2="376" y2="220" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar3)"/>
+<rect x="284" y="188" width="56" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="312" y="204" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">点击连接</text>
+<line x1="576" y1="220" x2="704" y2="220" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar3)"/>
+<rect x="618" y="188" width="44" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="640" y="204" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">已授权</text>
+<line x1="904" y1="220" x2="1032" y2="220" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar3)"/>
+<rect x="940" y="188" width="56" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="968" y="204" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">内核就绪</text>
+<line x1="476" y1="264" x2="476" y2="528" stroke="#52637A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar3)"/>
+<rect x="484" y="388" width="56" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="512" y="404" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">用户取消</text>
+<line x1="764" y1="264" x2="764" y2="528" stroke="#52637A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar3)"/>
+<rect x="688" y="452" width="56" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="716" y="468" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">启动失败</text>
+<line x1="832" y1="528" x2="832" y2="264" stroke="#52637A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar3)"/>
+<rect x="846" y="348" width="68" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="880" y="364" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">修改后重试</text>
+<line x1="1096" y1="264" x2="1096" y2="352" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar3)"/>
+<rect x="1032" y="304" width="56" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="1060" y="320" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">网络切换</text>
+<line x1="1164" y1="352" x2="1164" y2="264" stroke="#52637A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar3)"/>
+<rect x="1176" y="304" width="32" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="1192" y="320" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">恢复</text>
+<line x1="1132" y1="440" x2="1132" y2="528" stroke="#52637A" stroke-width="1.5"  marker-end="url(#ar3)"/>
+<rect x="1144" y="476" width="32" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="1160" y="492" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">超时</text>
+<line x1="1032" y1="572" x2="904" y2="572" stroke="#52637A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar3)"/>
+<rect x="940" y="540" width="56" height="24" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<text x="968" y="556" font-size="12" font-weight="500" text-anchor="middle" fill="#52637A">停止服务</text>
+<text x="48" y="364" font-size="12" font-weight="650" text-anchor="start" fill="#08755F">等待与恢复</text>
+<text x="48" y="396" font-size="16" font-weight="550" text-anchor="start" fill="#0F172A">恢复期间暂停展示速率。</text>
+<text x="48" y="424" font-size="12" font-weight="500" text-anchor="start" fill="#52637A">主动断开会取消待执行的重试。</text>
+<text x="48" y="552" font-size="12" font-weight="650" text-anchor="start" fill="#08755F">本次尝试结束</text>
+<text x="48" y="584" font-size="16" font-weight="550" text-anchor="start" fill="#0F172A">拒绝和失败分别反馈。</text>
+<rect x="48" y="176" width="200" height="88" rx="8" fill="#F6F8FA" stroke="#DEE7EC" stroke-width="1"/>
+<text x="148" y="212" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">待命</text>
+<text x="148" y="240" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">已选择主节点</text>
+<rect x="376" y="176" width="200" height="88" rx="8" fill="#F6F8FA" stroke="#DEE7EC" stroke-width="1"/>
+<text x="476" y="212" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">检查系统授权</text>
+<text x="476" y="240" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">必要时显示请求</text>
+<rect x="704" y="176" width="200" height="88" rx="8" fill="#F6F8FA" stroke="#DEE7EC" stroke-width="1"/>
+<text x="804" y="212" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">正在连接</text>
+<text x="804" y="240" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">校验配置并建立 TUN</text>
+<rect x="1032" y="176" width="200" height="88" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1"/>
+<text x="1132" y="212" font-size="16" font-weight="650" text-anchor="middle" fill="#08755F">隧道已建立</text>
+<text x="1132" y="240" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">可达性单独检测</text>
+<rect x="1032" y="352" width="200" height="88" rx="8" fill="#F6F8FA" stroke="#DEE7EC" stroke-width="1"/>
+<text x="1132" y="388" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">正在恢复</text>
+<text x="1132" y="416" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">等待可用网络</text>
+<rect x="376" y="528" width="200" height="88" rx="8" fill="#F6F8FA" stroke="#DEE7EC" stroke-width="1"/>
+<text x="476" y="564" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">已取消</text>
+<text x="476" y="592" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">保留节点，回到待命</text>
+<rect x="704" y="528" width="200" height="88" rx="8" fill="#F6F8FA" stroke="#DEE7EC" stroke-width="1"/>
+<text x="804" y="564" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">连接失败</text>
+<text x="804" y="592" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">给出原因与修复入口</text>
+<rect x="1032" y="528" width="200" height="88" rx="8" fill="#F6F8FA" stroke="#DEE7EC" stroke-width="1"/>
+<text x="1132" y="564" font-size="16" font-weight="650" text-anchor="middle" fill="#0F172A">恢复超时</text>
+<text x="1132" y="592" font-size="12" font-weight="400" text-anchor="middle" fill="#52637A">允许用户手动再连</text>
+<text x="48" y="688" font-size="16" font-weight="500" text-anchor="start" fill="#52637A">任何阶段手动断开或授权被撤销，都释放本次会话。忽略旧会话迟到的回调。</text>
+<text x="1232" y="688" font-size="12" font-weight="600" text-anchor="end" fill="#08755F">03   /   03</text>
+</svg></div></section>
+<footer>按 1280 × 720 绘制。小屏可横向浏览每张图。示例数据仅用于说明交互。</footer></main></body></html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TunneLight · Android 交互原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background-color:#eff5f4;background-image:radial-gradient(#d7e3e2 .8px,transparent 1px);background-size:18px 18px;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#142637}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;text-align:left;transition:background .15s,transform .15s}button:active{transform:scale(.98)}button:focus-visible,a:focus-visible{outline:3px solid #32b7a0;outline-offset:2px}a{color:#00735e;text-decoration:none}
+h1,h2,h3,p{margin:0}small{font-size:12px;color:var(--sub,#5a707c);display:block}svg{width:21px;height:21px;vertical-align:middle;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:990px;margin:auto;min-height:100dvh;display:grid;grid-template-columns:1fr 384px;gap:clamp(42px,8vw,128px);align-items:center;padding:32px}
+.brand,.row,.btn,.seg,.icon,.round,.choice,.nav,.top,.line{display:flex;align-items:center;gap:10px}.brand{font-size:22px;font-weight:750;letter-spacing:-1px}.logo{background:#073d39;color:#7df2c6;padding:6px;border-radius:13px;width:40px;height:40px}.brand small{letter-spacing:0;font-weight:500;border-left:1px solid #becfce;padding-left:12px;margin-left:4px}
+h1{font-size:clamp(30px,3.2vw,44px);line-height:1.3;letter-spacing:-1.5px;margin:38px 0 12px}aside p{font-size:15px;color:#526872;line-height:1.8}.cases{margin:24px 0 20px;display:grid;gap:8px}.choice{padding:14px 16px;border-radius:15px;background:#f9fcfccc;border:1px solid #dce6ea;gap:14px;width:100%}.choice>b{color:#58727c;font-size:12px;font-variant-numeric:tabular-nums}.choice strong{font-size:15px}.choice span{flex:1}.choice small{margin-top:2px}.choice:hover,.choice.active{border-color:#66bfa9;background:#e8fff6;color:#00644f}.choice.active>b{color:#00715d}footer{display:flex;gap:22px;align-items:center;font-size:13px}footer button{color:#526872}
+.phone{position:relative;width:384px;height:784px;border-radius:46px;border:7px solid #142535;box-shadow:0 28px 54px #0e38401b,0 4px 9px #0e38400a;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);
+--bg:#f6f8fa;--card:white;--ink:#0f172a;--sub:#5d6d82;--line:#e3eaf0;--a:#04735d;--t:#daf9ee;--warn:#a45708}
+.phone.dark{--bg:#0f172a;--card:#1e293b;--ink:#f8fafc;--sub:#a4b5ca;--line:#334155;--a:#5ae0bd;--t:#123f39;--warn:#f7ba71;color-scheme:dark}
+.row,.top,.line{justify-content:space-between}.status{padding:12px 24px 6px;font-size:12px;font-weight:650}.status svg{width:18px;height:16px}.status:before{content:'';width:10px;height:10px;background:#142535;border-radius:100%;position:absolute;left:49%}.top{font-size:21px;letter-spacing:-.5px;font-weight:700;padding:10px 18px}.icon{justify-content:center;width:36px;height:36px;color:var(--sub);border:1px solid var(--line);background:var(--card);border-radius:12px}.nav{background:var(--card);padding:8px 8px 16px;border-top:1px solid var(--line);gap:0}.nav button{flex:1;display:grid;justify-items:center;gap:3px;font-size:11px;color:var(--sub)}.nav button span{padding:4px 16px;border-radius:24px}.nav .on{color:var(--a);font-weight:650}.nav .on span{background:var(--t)}.nav:after{content:'';width:92px;height:4px;background:var(--ink);opacity:.75;position:absolute;bottom:5px;border-radius:8px;left:calc(50% - 46px)}
+#page{flex:1;overflow-y:auto;padding:6px 16px 16px;scrollbar-width:thin}
+.card,.btn{border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--card);width:100%;margin-bottom:12px}
+.hero{padding:22px 10px;text-align:center;display:grid;justify-items:center;gap:6px}.hero.up{background:linear-gradient(165deg,var(--t),var(--card) 98%);border-color:#96d9c588}
+.round{width:104px;height:104px;border-radius:50%;border:3px solid var(--line);background:var(--bg);color:var(--sub);justify-content:center;margin:16px auto 18px;box-shadow:0 0 0 10px #8193aa0d,0 0 0 11px #8193aa12;transition:all .35s}.round svg{width:44px;height:44px;stroke-width:1.6}.up .round{color:#fff;background:#079979;border-color:#0cab88;box-shadow:0 0 0 10px #10b98122,0 0 0 20px #10b98110}.hero b{font-size:21px}.up b,.green{color:var(--a)}.pending .round{animation:breathe 1s ease-in-out infinite alternate}
+@keyframes breathe{to{transform:scale(.92);box-shadow:0 0 0 16px #10b98122}}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.rate{flex:1;padding:14px}.rate strong{font-size:22px;font-weight:650;letter-spacing:-.6px}.rate span{font-size:12px;color:var(--sub)}.rate small{margin-bottom:4px}.rate svg{width:16px}.rate,.badge,.hero{font-variant-numeric:tabular-nums}.row>div{min-width:0;overflow-wrap:anywhere}.badge,.chip{display:inline-flex;align-items:center;gap:4px;background:var(--t);color:var(--a);font-size:12px;border-radius:24px;padding:5px 10px;white-space:nowrap;font-weight:550;letter-spacing:0}.badge.warm,.note{background:#edaa421e;color:var(--warn)}.badge.slow{color:#be3d38;background:#ffe3e1}.seg{background:var(--bg);padding:4px;gap:4px;border-radius:13px;margin-top:8px}.seg button{border-radius:10px;flex:1;text-align:center;color:var(--sub);padding:8px 0;font-size:13px}.seg button.on{background:var(--card);color:var(--a);font-weight:650;box-shadow:0 1px 4px #0f172a15}.btn{background:#047a63;color:white;justify-content:center;font-weight:600;border-radius:14px;margin:8px 0 0;padding:12px}.btn.sec{background:var(--t);color:var(--a);border-color:transparent}
+.line{width:100%;min-height:48px;border-bottom:1px solid var(--line);padding:8px 0}.line:last-child{border:0}.toggle{border-radius:22px;width:38px;height:23px;padding:3px;background:var(--sub);flex:none}.toggle:before{content:'';display:block;width:17px;height:17px;background:white;border-radius:20px}.toggle.on{background:#069977}.toggle.on:before{margin-left:auto}.note{font-size:13px;border-radius:12px;padding:10px 14px;margin-bottom:12px}.hint{padding:4px;font-size:12px;color:var(--sub);margin-bottom:8px}.panel{display:none;position:absolute;inset:0;background:#0315265c;z-index:4;align-items:end}.panel.show{display:flex}.sheet{border-radius:26px 26px 0 0;width:100%;background:var(--card);padding:12px 20px 26px;max-height:93%;overflow:auto}.grip{height:4px;background:var(--line);width:40px;margin:0 auto 14px;border-radius:4px}.sheet .row{margin-bottom:12px}.sheet p{color:var(--sub);margin:10px 0}.sheet h3{font-size:18px}.sheet label{display:block;color:var(--sub);font-size:13px;margin:12px 0}input,select{background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:12px;display:block;width:100%;margin:4px 0;color:var(--ink);font-size:14px}#toast{position:absolute;bottom:86px;left:16px;right:16px;background:#123338;color:white;padding:12px 16px;border-radius:15px;display:none;z-index:6;font-size:13px}#toast button{color:#8af5d2;float:right;font-weight:650}.bar{height:7px;background:var(--line);border-radius:8px;margin:14px 0;overflow:hidden}.bar:before{content:'';display:block;width:62%;height:100%;background:#10b981}
+@media(max-width:810px){main{display:flex;flex-direction:column;gap:20px;padding:14px 0}aside{width:min(94vw,460px)}.phone{width:min(100vw,384px);height:min(94dvh,784px);min-height:580px;order:-1}h1{font-size:25px;margin:16px 0 6px}.cases{margin:14px 0}footer{padding-bottom:28px}}
+</style></head>
+<body><main><aside>
+<div class="brand"><svg class="logo" viewBox="0 0 28 28"><path d="M3 23V13a11 11 0 1 1 22 0v10M8 23V13a6 6 0 1 1 12 0v10M14 17v2m0 4v2"/></svg>TunneLight <small>Android 交互原型</small></div>
+<h1>连接与分流</h1><p>直接操作手机界面，或从下方选择一个场景。<br>所有节点与请求均为本地演示数据。</p>
+<div id="cases" class="cases"></div>
+<footer><a href="interactions.html">查看交互图 ↗</a><button data-a="theme" id="theme">切换深色</button><button data-a="reset">重置演示</button></footer>
+</aside>
+<section class="phone" aria-label="手机交互区"><div class="row status"><span>09:42</span><span id="network"></span></div><header class="top" id="top"></header><div id="page"></div><nav class="nav" id="nav"></nav>
+<div class="panel" id="panel"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheet"></div></div><div id="toast" role="status"></div></section>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const icons={power:'M12 2v10 M6.3 5a9 9 0 1 0 11.4 0',rules:'M4 6h5m4 0h7M4 12h11m4 0h1M4 18h2m4 0h10M9 4v4h4V4zM15 10v4h4v-4zM6 16v4h4v-4z',pulse:'M2 12h5l3-9 4 18 3-9h5',settings:'M12 2l3 2 4 .5.5 4L22 12l-2.5 3.5-.5 4-4 .5-3 2-3-2-4-.5-.5-4L2 12l2.5-3.5.5-4L9 4zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',right:'M9 6l6 6-6 6',down:'M12 3v17m-7-7 7 7 7-7',up:'M12 21V4m-7 7 7-7 7 7',plus:'M12 4v16M4 12h16',x:'M5 5l14 14M5 19 19 5',battery:'M2 6h18v12H2zM22 10v4M5 9h12v6H5z'}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>'
+const B=(action,inner,cls='',label='')=>'<button data-a="'+action+'" class="'+cls+'" '+(label?'aria-label="'+label+'"':'')+'>'+inner+'</button>'
+const choices=[['首次连接','从导入节点开始，试试取消授权'],['日常连接','切换主节点、测速或更改路由模式'],['修正分流','点按一条记录，用新请求核对去向'],['网络中断','模拟切网失败，重试或主动断开']]
+const groups=['规则分流','全局代理','全局直连'],tabs=['连接','规则','诊断','设置'],targets=['默认代理','直连','拦截','东京 · 01','新加坡 · 02','法兰克福 · 03'],kinds=['精确域名','域名后缀','域名关键词','IP / CIDR','应用包名']
+const appNames=['图库','日历','地图','文档','浏览器']
+let s,timer,toastTimer,undo,scene,origin,focusBefore
+function init(i){
+ clearTimeout(timer);hide();closeSheet();scene=i;undo=null
+ s={tab:i===2?2:0,imported:i!==0,allowed:i!==0,status:i===0?'idle':'up',node:3,mode:0,filter:0,prefs:[true,true,false,false,true,false,false,false],delay:[32,76,218],rules:i===0?[]:[{type:1,value:'docs.example.org',target:4}],history:i===0?[]:[['cdn.example.org',3,'默认出口','09:41:12'],['docs.example.org',4,'域名后缀','09:41:08'],['ads.example.net',2,'内置拦截','09:40:58'],['192.168.1.2',1,'局域网','09:40:42']],start:Date.now()-84000}
+ $('cases').innerHTML=choices.map(([a,b],j)=>B('case:'+j,'<b>0'+(j+1)+'</b><span><strong>'+a+'</strong><small>'+b+'</small></span>'+icon('right'),'choice '+(i===j?'active':''))).join('')
+ if(i===3){s.status='recover';timer=setTimeout(()=>{s.status='failed';render()},1800)}
+ render();$('page').scrollTop=0
+}
+function hide(){clearTimeout(toastTimer);$('toast').style.display='none'}
+function tip(t,canUndo=false){hide();$('toast').innerHTML=esc(t)+(canUndo?B('undo','撤销'):'');$('toast').style.display='block';toastTimer=setTimeout(hide,canUndo?6000:2600)}
+function closeSheet(){$('panel').classList.remove('show');$('sheet').innerHTML='';focusBefore?.focus();focusBefore=null;for(let id of ['top','page','nav'])$(id).inert=false}
+function show(title,body){hide();focusBefore??=document.activeElement;for(let id of ['top','page','nav'])$(id).inert=true;$('sheet').innerHTML='<div class="grip"></div><div class="row"><h3 id="sheetTitle">'+title+'</h3>'+B('close',icon('x'),'icon','关闭')+'</div>'+body;$('panel').classList.add('show');$('sheet').scrollTop=0;$('sheet').querySelector('button').focus()}
+const pill=(t,c='')=>'<span class="badge '+c+'">'+esc(t)+'</span>'
+const seg=(a,n,k)=>'<div class="seg">'+a.map((t,i)=>B(k+':'+i,t,i===n?'on':'')).join('')+'</div>'
+const togg=(i,t)=>B('toggle:'+i,'<span>'+t+'</span><span class="toggle '+(s.prefs[i]?'on':'')+'"></span>','line',t+(s.prefs[i]?'，已开启':'，已关闭'))
+const item=(a,t,sub,badge='')=>B(a,'<div><b>'+esc(t)+'</b><small>'+esc(sub)+'</small></div>'+badge,'row card')
+const warn=t=>'<div class="note">'+t+'</div>'
+function ms(i){let d=s.delay[i-3];return pill(d+' ms',d<150?'':d<=350?'warm':'slow')}
+function render(){
+ let on=s.status==='up',n=s.tab
+ $('network').innerHTML=(on?'VPN　':'')+'5G '+icon('battery')
+ $('nav').innerHTML=tabs.map((t,i)=>B('tab:'+i,'<span>'+icon(['power','rules','pulse','settings'][i])+'</span>'+t,i===n?'on':'')).join('')
+ $('top').innerHTML=['TunneLight','分流规则','分流诊断','订阅与设置'][n]+(n===0?B('import',icon('plus'),'icon','导入节点'):n===1?B('rule','＋ 新增规则','chip'):n===2?B('clear','清空','chip'):B('theme','切换主题','chip'))
+ let p=''
+ if(n===0){
+ const st={idle:'未连接',up:'隧道已建立',wait:'正在连接',failed:'连接失败',recover:'正在恢复网络'}
+ p=(!s.imported?'<div class="card hero"><div class="round">'+icon('plus')+'</div><b>添加第一个节点</b><small>支持单节点链接与订阅</small>'+B('import','导入节点','btn')+'</div>':
+ (s.status==='failed'?warn('网络恢复超时。检查网络后点圆环重试。'):'')+B('power','<span class="round">'+icon('power')+'</span><b>'+st[s.status]+'</b><small id="time"></small>','card hero '+(on?'up':['recover','wait'].includes(s.status)?'pending':''))+
+ '<div class="row">'+['down','up'].map((k,i)=>'<div class="card rate"><small>'+icon(k)+(i?' 上行':' 下行')+'</small><strong id="'+k+'">0.0</strong> <span>'+(i||!on?'KB/s':'MB/s')+'</span></div>').join('')+'</div>'+
+ item('nodes',targets[s.node],'当前主节点 · 点按切换',ms(s.node)+icon('right'))+
+ '<div class="card"><small>路由模式</small>'+seg(groups,s.mode,'mode')+'</div>'+(s.mode===2?warn('当前所有请求直连，分流规则已暂停。'):''))
+ }else if(n===1){
+ p=(s.mode?warn('全局模式下规则暂停。切回规则分流后生效。'):'')+'<div class="card"><small>内置规则</small>'+['绕过局域网','绕过中国大陆域名和 IP','拦截常见广告'].map((t,i)=>togg(i,t)).join('')+'</div>'+
+ item('apps','分应用代理','已绕过 '+s.prefs.slice(3).filter(Boolean).length+' 个应用',icon('right'))+'<div class="hint">自定义规则 · 从上到下匹配</div>'+
+ (s.rules.map((r,i)=>item('edit:'+i,r.value,kinds[r.type],pill(targets[r.target]))).join('')||'<div class="card">还没有自定义规则</div>')
+ }else if(n===2){
+ p=seg(['全部','代理','直连','拦截'],s.filter,'filter')+'<div class="hint">轻触请求调整分流，历史记录保持原样。</div>'+
+ (s.history.map(([host,t,why,time],i)=>!s.filter||s.filter===(t===1?2:t===2?3:1)?item('quick:'+i,host,time+' · '+why,pill(targets[t],t===2?'slow':'')):'').join('')||'<div class="card">暂无匹配的请求</div>')+
+ (on?B('request','模拟下一次请求','btn sec'):'')
+ }else{
+ p=(s.imported?'<div class="card"><div class="row"><b>旅行订阅</b>'+pill('3 个节点')+'</div><div class="bar"></div><small>已用 62 / 100 GB　·　18 天后重置</small>'+B('refresh','刷新订阅','btn sec')+'</div>':'')+
+ B('import','导入节点或订阅','btn')+'<br>'+item('apps','分应用代理','选择绕过隧道的应用',icon('right'))+item('network','网络设置','DNS 与 IPv6',icon('right'))+'<small>原型中的导入、网络请求和授权均为模拟。<br>刷新页面即可还原演示数据。</small>'
+ }
+ $('page').innerHTML=p;tick()
+}
+function tick(){if(s.tab||!s.imported)return;let on=s.status==='up';$('time').textContent=on?new Date(Date.now()-s.start).toISOString().slice(11,19)+'　·　'+(s.mode===2?'当前直连':'节点检测通过'):s.status==='recover'||s.status==='wait'?'点按取消':'轻触圆环连接';if(on){$('down').textContent=(2+Math.random()*3).toFixed(2);$('up').textContent=Math.round(140+Math.random()*200)}}
+function edit(type,value,target,idx=-1){
+ origin=idx
+ const list=(a,v)=>a.map((t,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+t+'</option>').join('')
+ show(idx>=0?'修改规则':'添加分流规则',(s.mode?warn('当前为全局模式，切回规则分流后生效。'):'')+'<label>匹配范围<select id="kind">'+list(kinds,type)+'</select></label><label>匹配内容<input id="match" maxlength="180" value="'+esc(value)+'" placeholder="cdn.example.org"></label><label>流量去向<select id="target">'+list(targets.slice(0,s.imported?6:3),target)+'</select></label><small id="feedback"></small>'+B('save','保存规则','btn')+(idx>=0?B('delete','删除规则','btn sec'):''))
+}
+function lookup(host){let r=s.rules.find(r=>r.type===0?r.value===host:r.type===1?host===r.value||host.endsWith('.'+r.value):r.type===2?host.includes(r.value):r.type===3?host===r.value.split('/')[0]:false);let t=s.mode===2?1:s.mode===1?0:r?.target??(s.prefs[0]&&host.startsWith('192.168.')?1:s.prefs[2]&&host==='ads.example.net'?2:0);return [host,t||s.node,s.mode?groups[s.mode]:r?kinds[r.type]:'默认出口',new Date().toTimeString().slice(0,8)]}
+function dispatch(action){
+ let [a,i]=action.split(':');i=Number(i)
+ if(a==='case'||a==='reset'){init(a==='case'?i:1);return}
+ if(a==='theme'){$('theme').textContent=document.querySelector('.phone').classList.toggle('dark')?'切换浅色':'切换深色';return}
+ if(a==='close'){closeSheet();return}
+ if(a==='tab'){s.tab=i;$('page').scrollTop=0}
+ if(a==='mode'){s.mode=i;tip('已切换到'+groups[i])}
+ if(a==='power'){if(!s.allowed){show('允许建立 VPN 连接？','<p>Android 系统授权示意。请确认信任节点来源后再继续。</p>'+B('allow','允许','btn')+B('deny','暂不连接','btn sec'));return}
+ if(['up','wait','recover'].includes(s.status)){clearTimeout(timer);s.status='idle';tip('已断开')}else{s.status='wait';timer=setTimeout(()=>{s.status='up';s.start=Date.now();render();tip('隧道已建立')},850)}}
+ if(a==='allow'){s.allowed=true;closeSheet();dispatch('power');return}
+ if(a==='deny'){closeSheet();tip('已取消授权，节点已保留')}
+ if(a==='import'){show('导入节点','<p>用示例订阅体验导入流程。请勿输入真实凭据。</p><input id="source" aria-label="示例订阅" value="https://demo.example.org/travel"><small id="err"></small>'+B('check','校验并预览','btn'));return}
+ if(a==='check'){if($('source').value.trim()!=='https://demo.example.org/travel'){$('err').textContent='仅支持示例地址。关闭后重新打开可恢复示例。';return}show('确认导入','<p>旅行订阅 · 已识别 3 个节点</p>'+targets.slice(3).map(t=>'<div class="line">'+t+'</div>').join('')+B('confirm','确认导入','btn'));return}
+ if(a==='confirm'){s.imported=true;s.tab=0;closeSheet();tip('已导入 3 个节点，规则保持不变')}
+ if(a==='nodes'||a==='test'){if(a==='test')s.delay=s.delay.map(ms=>Math.max(18,ms+Math.round(Math.random()*32)-16));show('选择主节点','<div class="row">'+pill('旅行订阅')+B('test','重新测速','chip')+'</div>'+[3,4,5].map(j=>item('node:'+j,(s.node===j?'✓  ':'')+targets[j],['VLESS','Trojan','Shadowsocks'][j-3],ms(j))).join(''));return}
+ if(a==='node'){s.node=i;closeSheet();tip('已切换到'+targets[i])}
+ if(a==='rule'){edit(0,'',0);return}
+ if(a==='edit'){let r=s.rules[i];edit(r.type,r.value,r.target,i);return}
+ if(a==='quick'){s.last=s.history[i][0];let ip=/^[\d.]+$/.test(s.last);edit(ip?3:0,s.last+(ip?'/32':''),1);return}
+ if(a==='save'||a==='delete'){
+ let value=$('match').value.trim(),type=+$('kind').value,target=+$('target').value
+ if(type<3)value=value.toLowerCase()
+ if(a==='save'&&(!value||/\s/.test(value)||type<2&&!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(value)||type===3&&!/^[\d.:a-fA-F]+\/\d+$/.test(value))){$('feedback').textContent='请检查匹配内容与所选范围。';return}
+ let idx=s.rules.findIndex(r=>r.type===type&&r.value===value)
+ if(a==='save'&&idx>=0&&idx!==origin){if(origin>=0){$('feedback').textContent='已有相同条件，请修改原规则。';return}edit(type,value,target,idx);$('feedback').textContent='已存在同条件规则，原去向为'+targets[s.rules[idx].target]+'，确认后覆盖。';return}
+ undo=s.rules.slice();if(a==='delete')s.rules.splice(origin,1);else if(origin>=0)s.rules[origin]={value,type,target};else s.rules.unshift({value,type,target})
+ closeSheet();tip(a==='delete'?'规则已删除':'规则已保存，新请求可验证',true)
+ }
+ if(a==='undo'&&undo){s.rules=undo;undo=null;tip('已撤销')}
+ if(a==='clear'){s.history=[];tip('已清空本次记录')}
+ if(a==='filter')s.filter=i
+ if(a==='request'){s.history.unshift(lookup(s.last||'cdn.example.org'));s.filter=0}
+ if(a==='apps'){show('绕过选定应用',appNames.map((x,j)=>togg(j+3,x)).join('')+B('close','完成','btn'));return}
+ if(a==='network'){show('网络设置','<p>默认使用双路加密 DNS</p>'+togg(8,'FakeIP')+togg(9,'IPv6')+B('close','完成','btn'));return}
+ if(a==='toggle'){s.prefs[i]=!s.prefs[i];if(i>=3){render();dispatch(i<8?'apps':'network');return}}
+ if(a==='refresh')tip('已更新示例订阅，保留本地规则')
+ render()
+}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-a]');if(b)dispatch(b.dataset.a);else if(e.target===$('panel'))closeSheet()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()})
+init(1);setInterval(tick,1000)
+</script></body></html>
