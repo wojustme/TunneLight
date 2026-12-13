@@ -17,7 +17,7 @@ TunneLight 采用 [GNU GPL v3](../../LICENSE)。本目录保留内核和内置�
 版本以 [app/build.gradle](../../app/build.gradle) 和 [build.gradle](../../build.gradle) 为准。
 
 - [Kotlin](https://github.com/JetBrains/kotlin)、[AndroidX / Compose](https://github.com/androidx/androidx) 和 [Gradle](https://github.com/gradle/gradle)
-- [OkHttp](https://github.com/square/okhttp) 和 [SnakeYAML](https://bitbucket.org/snakeyaml/snakeyaml)
+- [OkHttp](https://github.com/square/okhttp)、[Gson](https://github.com/google/gson) 和 [SnakeYAML](https://bitbucket.org/snakeyaml/snakeyaml)
 - [ZXing](https://github.com/zxing/zxing) 和 [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded)
 - 测试使用 [JUnit 4](https://github.com/junit-team/junit4) 和 [JSON-java](https://github.com/stleary/JSON-java)
 

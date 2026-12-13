@@ -1,5 +1,6 @@
 package app.tunnelight.data
 
+import java.io.InputStream
 import java.io.StringReader
 import java.net.URI
 import java.net.URLDecoder
@@ -8,26 +9,84 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.buffer
+import okio.source
+import org.json.JSONArray
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
 import org.yaml.snakeyaml.events.*
 
-data class Batch(val nodes: List<Node>, val source: Source? = null, val skipped: Int = 0)
+data class Batch(
+    val nodes: List<Node>,
+    val source: Source? = null,
+    val skipped: Int = 0,
+    val singBox: Boolean = false,
+)
+
+internal class ImportProblem(val description: String) : IllegalArgumentException(description)
 
 object Import {
     private const val MAX = 6 * 1024 * 1024
     private val http =
         OkHttpClient.Builder().followRedirects(false).callTimeout(22, TimeUnit.SECONDS).build()
 
-    fun read(raw: String): Batch {
+    private const val REMOTE_PROFILE = "sing-box://import-remote-profile?"
+    private val vmessSecurity =
+        setOf("auto", "none", "zero", "aes-128-cfb", "aes-128-gcm", "chacha20-poly1305")
+    private val shadowsocksMethods =
+        setOf(
+            "none", "aes-128-gcm", "aes-192-gcm", "aes-256-gcm",
+            "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305",
+            "aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
+            "aes-128-cfb", "aes-192-cfb", "aes-256-cfb",
+            "rc4-md5", "chacha20-ietf", "xchacha20",
+        )
+
+    // The core initializes every outbound together, including unselected nodes.
+    private fun validateShadowsocks(method: String, password: String) {
+        if (method in shadowsocksMethods) return
+        val keySize =
+            when (method) {
+                "2022-blake3-aes-128-gcm" -> 16
+                "2022-blake3-aes-256-gcm" -> 32
+                "2022-blake3-chacha20-poly1305" -> {
+                    require(':' !in password)
+                    32
+                }
+                else -> error("Unsupported Shadowsocks method")
+            }
+        for (key in password.splitToSequence(':')) {
+            require(key.length % 4 == 0 && Base64.getDecoder().decode(key).size == keySize)
+        }
+    }
+
+    fun read(raw: String, requestSingBox: Boolean = false): Batch {
         val value = raw.trim()
-        if (!value.startsWith("https://", true)) return parse(value)
-        val url = URI(value)
-        require(!url.host.isNullOrBlank() && url.rawUserInfo == null)
+        if (!value.startsWith("https://", true) && !value.startsWith(REMOTE_PROFILE, true))
+            return parse(value)
+        return download(value, requestSingBox, http)
+    }
+
+    internal fun subscriptionUrl(value: String): String {
+        val remote =
+            if (value.startsWith(REMOTE_PROFILE, true)) {
+                val params = value.substringAfter('?').substringBefore('#').split('&')
+                val param = params.single { it.startsWith("url=") }
+                URLDecoder.decode(param.substringAfter('='), "UTF-8")
+            } else value
+        val url = URI(remote)
+        require(url.scheme.equals("https", true) && !url.host.isNullOrBlank() && url.rawUserInfo == null)
+        return remote
+    }
+
+    internal fun download(value: String, requestSingBox: Boolean, client: OkHttpClient): Batch {
+        val remote = subscriptionUrl(value)
+        val singBox = requestSingBox || value.startsWith(REMOTE_PROFILE, true)
+        val agent = if (singBox) "sing-box/1.14.9 TunneLight" else "Clash.Meta TunneLight/0.1"
         val request =
-            Request.Builder().url(value).header("User-Agent", "Clash.Meta TunneLight/0.1").build()
-        http.newCall(request).execute().use { response ->
+            Request.Builder().url(remote).header("User-Agent", agent).build()
+        client.newCall(request).execute().use { response ->
             require(response.isSuccessful)
             val body = requireNotNull(response.body)
             require(body.contentLength() <= MAX)
@@ -44,15 +103,23 @@ object Import {
             return parse(
                 source.readUtf8(),
                 Source(
-                    value,
+                    remote,
                     System.currentTimeMillis(),
                     used,
                     meta["total"] ?: -1,
                     meta["expire"] ?: -1,
+                    singBox,
                 ),
             )
         }
     }
+
+    fun readFile(input: InputStream): Batch =
+        input.source().buffer().use { source ->
+            if (source.request(MAX + 1L)) throw ImportProblem("文件超过 6 MiB，请选择较小的配置文件。")
+            // File contents are data. A URL inside a file never triggers another download.
+            parse(source.readUtf8())
+        }
 
     private fun b64(input: String): String {
         val normalized = input.filterNot(Char::isWhitespace).replace('-', '+').replace('_', '/')
@@ -62,11 +129,15 @@ object Import {
     private fun decode(s: String) = URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
 
     private val proxies = Regex("(?m)^proxies\\s*:")
+    private val literalPercent = Regex("%(?![0-9A-Fa-f]{2})")
 
     fun parse(raw: String, source: Source? = null): Batch {
         require(raw.length in 1..MAX)
-        val text = raw.trim().removePrefix("\uFEFF")
-        val payload = if ("://" in text || proxies.containsMatchIn(text)) text else b64(text)
+        val text = raw.trim().removePrefix("\uFEFF").trimStart()
+        val payload =
+            if (SingBox.isJson(text) || "://" in text || proxies.containsMatchIn(text)) text
+            else b64(text).trim().removePrefix("\uFEFF").trimStart()
+        val singBox = SingBox.isJson(payload)
         val origin = source?.id ?: MANUAL_ORIGIN
         var skipped = 0
         val nodes = linkedMapOf<String, Node>()
@@ -77,16 +148,32 @@ object Import {
             } catch (_: Exception) {
                 skipped++
             }
-            require(nodes.size <= MAX_NODES && skipped < 10_000)
+            if (nodes.size > MAX_NODES || skipped >= 10_000)
+                throw ImportProblem("订阅条目过多，最多支持 $MAX_NODES 个节点。")
         }
-        if (proxies.containsMatchIn(payload)) {
+        if (singBox) {
+            try {
+                SingBox.read(payload) { entry ->
+                    attempt {
+                        val options = SingBox.options(entry)
+                        fromMap(options.common, origin, options)
+                    }
+                }
+            } catch (e: ImportProblem) {
+                throw e
+            } catch (_: Exception) {
+                throw ImportProblem("无法解析 sing-box JSON，请检查格式和 outbounds 列表。")
+            }
+            if (nodes.isEmpty())
+                throw ImportProblem("未找到可导入的 sing-box 节点。请检查 outbounds 中的协议和 TLS 设置。")
+        } else if (proxies.containsMatchIn(payload)) {
             yamlNodes(payload) { entry -> attempt { fromMap(entry, origin) } }
         } else
             payload.lineSequence().map(String::trim).filter(String::isNotBlank).forEach {
                 attempt { uri(it, origin) }
             }
         require(nodes.isNotEmpty())
-        return Batch(nodes.values.toList(), source, skipped)
+        return Batch(nodes.values.toList(), source, skipped, singBox)
     }
 
     // Read only the top-level proxies sequence, never construct the provider's rules or tags.
@@ -183,10 +270,13 @@ object Import {
         val secure = args["security"] ?: if (scheme == "trojan") "tls" else "none"
         require(secure in listOf("none", "tls", "reality"))
         if (secure == "reality") require(!args["pbk"].isNullOrBlank())
+        val sni = if (scheme == "trojan" && args["sni"].isNullOrBlank()) args["peer"] else args["sni"]
+        // Display names may contain a literal percentage alongside URL-encoded text.
+        val name = raw.substringAfter('#', "").replace(literalPercent, "%25")
         return fromMap(
             mapOf(
                 "type" to scheme,
-                "name" to decode(raw.substringAfter('#', "")),
+                "name" to decode(name),
                 "port" to remote.port,
                 "server" to remote.host,
                 "cipher" to secret.substringBefore(':'),
@@ -195,7 +285,7 @@ object Import {
                 "flow" to args["flow"],
                 "tls" to (secure != "none"),
                 "network" to args["type"],
-                "sni" to args["sni"],
+                "sni" to sni,
                 "fp" to args["fp"],
                 "pbk" to args["pbk"],
                 "sid" to args["sid"],
@@ -208,7 +298,7 @@ object Import {
         )
     }
 
-    private fun fromMap(m: Map<*, *>, origin: String): Node {
+    private fun fromMap(m: Map<*, *>, origin: String, options: SingBox.Options? = null): Node {
         fun get(k: String, default: String = "") =
             m[k]?.toString()?.takeIf { it.isNotBlank() } ?: default
         fun nested(k: String, sub: String) = (m[k] as? Map<*, *>)?.get(sub)?.toString()
@@ -236,22 +326,32 @@ object Import {
                 val uuid = UUID.fromString(get("uuid")).toString()
                 require(uuid.equals(get("uuid"), ignoreCase = true))
                 out.put("uuid", uuid)
-                if (type == "vmess")
-                    out.put("security", get("cipher", "auto"))
-                        .put("alter_id", get("alterId", "0").toInt())
-                else if (get("flow").isNotEmpty()) out.put("flow", get("flow"))
+                if (type == "vmess") {
+                    val security = get("cipher", "auto").lowercase()
+                    val alterId = get("alterId", "0").toInt()
+                    require(security in vmessSecurity && alterId in 0..65535)
+                    out.put("security", security).put("alter_id", alterId)
+                } else if (get("flow").isNotEmpty()) {
+                    require(get("flow") == "xtls-rprx-vision")
+                    out.put("flow", get("flow"))
+                }
             }
             "trojan",
             "shadowsocks" -> {
                 val password = get("password")
                 require(password.isNotEmpty())
                 out.put("password", password)
-                if (type == "shadowsocks")
-                    out.put("method", get("cipher").also { require(it.isNotBlank()) })
+                if (type == "shadowsocks") {
+                    val method = get("cipher").lowercase()
+                    validateShadowsocks(method, password)
+                    out.put("method", method)
+                }
             }
             else -> error("Unsupported protocol")
         }
         val key = nested("reality-opts", "public-key") ?: get("pbk")
+        options?.network?.let { out.put("network", it) }
+        options?.packetEncoding?.let { out.put("packet_encoding", it) }
         if (key.isNotEmpty()) {
             require(Base64.getUrlDecoder().decode(key).size == 32)
             val sid = nested("reality-opts", "short-id") ?: get("sid")
@@ -263,6 +363,7 @@ object Import {
         }
         if (type == "trojan" || get("tls").toBoolean() || key.isNotEmpty()) {
             val tls = obj("enabled" to true, "server_name" to get("sni", get("servername", host)))
+            options?.alpn?.takeIf { it.isNotEmpty() }?.let { tls.put("alpn", JSONArray(it)) }
             if (get("pin").isNotEmpty()) {
                 val pin = Base64.getDecoder().decode(get("pin").replace('-', '+').replace('_', '/'))
                 require(pin.size == 32 && key.isEmpty())
@@ -299,6 +400,8 @@ object Import {
                     if (net == "ws") transport.put("headers", obj("Host" to header))
                     else transport.put("host", header)
                 }
+                options?.earlyData?.let { transport.put("max_early_data", it) }
+                options?.earlyHeader?.let { transport.put("early_data_header_name", it) }
                 out.put("transport", transport)
             }
             "grpc" ->

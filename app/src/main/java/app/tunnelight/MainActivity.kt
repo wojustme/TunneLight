@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity(), ServiceConnection {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openSubscription(intent)
         enableEdgeToEdge()
         setContent {
             TunneLight(
@@ -94,6 +95,24 @@ class MainActivity : ComponentActivity(), ServiceConnection {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openSubscription(intent)
+    }
+
+    private fun openSubscription(intent: Intent) {
+        val link = intent.data ?: return
+        if (intent.action != Intent.ACTION_VIEW || link.scheme != "sing-box" ||
+            link.host != "import-remote-profile") return
+        // An external app can prefill the form, but cannot start a download or replace nodes.
+        if (vm.busy || vm.sheet != null) return
+        val url = runCatching { Import.subscriptionUrl(link.toString()) }.getOrNull()
+        vm.pendingInput = url.orEmpty()
+        vm.requestSingBox = true
+        vm.importError = if (url == null) "订阅链接无效，请提供 HTTPS 地址。" else ""
+        vm.sheet = Sheet.Add
+    }
+
     override fun onStart() {
         super.onStart()
         bound =
@@ -126,9 +145,14 @@ class MainActivity : ComponentActivity(), ServiceConnection {
 sealed interface Sheet {
     data object Add : Sheet
 
-    data class Preview(val batch: Batch, val merged: Profile, val lostBindings: Int) : Sheet
+    data class Preview(
+        val batch: Batch,
+        val merged: Profile,
+        val lostBindings: Int,
+        val refresh: Boolean,
+    ) : Sheet
 
-    data object Nodes : Sheet
+    data class Nodes(val origin: String, val scoped: Boolean = false) : Sheet
 
     data class Edit(val rule: Rule, val index: Int = -1) : Sheet
 
@@ -158,6 +182,7 @@ class LightModel(app: Application) : AndroidViewModel(app) {
     var sheet by mutableStateOf<Sheet?>(null)
     var tab by mutableIntStateOf(0)
     var pendingInput by mutableStateOf("")
+    var requestSingBox by mutableStateOf(false)
     var importError by mutableStateOf("")
     var backupPass = ""
     var tcp by mutableStateOf<Map<String, Int>>(emptyMap())
@@ -212,6 +237,11 @@ class LightModel(app: Application) : AndroidViewModel(app) {
 
     fun stop() = command(BoxVpnService.STOP)
 
+    fun selectNode(id: String) {
+        if (busy || id == profile.selected) return
+        change(profile.copy(selected = id), if (id == AUTO) "已选择自动模式" else "主节点已保存")
+    }
+
     fun change(next: Profile, text: String = "配置已保存", reversible: Boolean = false) {
         if (busy || loading) return
         val before = profile
@@ -242,12 +272,21 @@ class LightModel(app: Application) : AndroidViewModel(app) {
     fun close() {
         importGeneration.incrementAndGet()
         pendingInput = ""
+        requestSingBox = false
         importError = ""
         backupPass = ""
         sheet = null
     }
 
-    fun preview(value: String, refresh: Boolean = false) {
+    fun preview(value: String, refresh: Boolean = false, requestSingBox: Boolean = false) =
+        previewBatch(refresh) { Import.read(value, requestSingBox) }
+
+    fun previewFile(uri: Uri) =
+        previewBatch(false) {
+            Import.readFile(checkNotNull(context.contentResolver.openInputStream(uri)))
+        }
+
+    private fun previewBatch(refresh: Boolean, read: () -> Batch) {
         if (busy) return
         val generation = importGeneration.incrementAndGet()
         busy = true
@@ -257,17 +296,20 @@ class LightModel(app: Application) : AndroidViewModel(app) {
                 val before = profile
                 val preview =
                     withContext(Dispatchers.IO) {
-                        val batch = Import.read(value)
+                        val batch = read()
                         val merged = before.merge(batch)
-                        Sheet.Preview(batch, merged, before.countLostBindings(merged))
+                        Sheet.Preview(batch, merged, before.countLostBindings(merged), refresh)
                     }
                 if (generation != importGeneration.get()) return@launch
                 pendingInput = ""
                 sheet = preview
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 if (generation == importGeneration.get()) {
                     if (refresh) tell("订阅更新失败，保留现有节点")
-                    else importError = "无法导入。检查链接格式、网络或订阅内容，网络订阅需使用 HTTPS。"
+                    else
+                        importError =
+                            (e as? ImportProblem)?.description
+                                ?: "无法导入。请检查链接、文件格式或网络。订阅地址需使用 HTTPS。"
                 }
             } finally {
                 busy = false

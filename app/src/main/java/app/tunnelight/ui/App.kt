@@ -90,6 +90,8 @@ private val paths =
         "M12 3v17m-7-7 7 7 7-7",
         "M12 21V4m-7 7 7-7 7 7",
         "M5 5l14 14M5 19 19 5",
+        "M5 9l7 7 7-7",
+        "M5 15l7-7 7 7",
     )
 
 @Composable
@@ -395,6 +397,22 @@ internal fun clock(t: Long, pattern: String = "HH:mm:ss") =
     SimpleDateFormat(pattern, Locale.getDefault()).format(Date(t))
 
 @Composable
+internal fun rememberNodeGroups(profile: Profile): List<NodeGroup> =
+    remember(profile.nodes, profile.sources) { profile.nodeGroups() }
+
+@Composable
+internal fun rememberCurrentNode(profile: Profile): Node? =
+    remember(profile.nodes, profile.selected) { profile.current }
+
+@Composable
+internal fun nodeDelays(vm: LightModel): Map<String, Int> {
+    val delays by remember(vm) {
+        derivedStateOf { if (vm.tunnel.stage == Stage.UP) vm.tunnel.delays else vm.tcp }
+    }
+    return delays
+}
+
+@Composable
 private fun Home(vm: LightModel, modifier: Modifier, connect: () -> Unit) {
     val p = vm.profile
     val state = vm.tunnel
@@ -496,7 +514,7 @@ private fun Home(vm: LightModel, modifier: Modifier, connect: () -> Unit) {
             } else
                 Caption(
                     when {
-                        empty -> "支持链接、扫码、Base64 和 Clash 订阅"
+                        empty -> "支持节点链接、Clash 和 sing-box 订阅"
                         waiting -> "轻触圆环取消"
                         else -> "轻触圆环连接"
                     }
@@ -524,22 +542,39 @@ private fun Home(vm: LightModel, modifier: Modifier, connect: () -> Unit) {
                     )
                 }
             }
-            Panel(onClick = { vm.sheet = Sheet.Nodes }) {
+            val current = rememberCurrentNode(p)
+            val groups = rememberNodeGroups(p)
+            val group = remember(groups, current?.origin) {
+                groups.firstOrNull { it.id == current?.origin }
+            }
+            Panel(onClick = { vm.sheet = Sheet.Nodes(current?.origin.orEmpty()) }) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            p.label(p.selected),
+                            current?.name ?: p.label(p.selected),
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Caption(if (p.mode == Mode.DIRECT) "直连模式下主节点暂停使用" else "主节点 · 点按切换")
+                        Text(
+                            when {
+                                p.mode == Mode.DIRECT -> "直连模式下主节点暂停使用"
+                                group == null -> "所有分组 · ${p.nodes.size} 个节点"
+                                else -> "${group.title} · ${group.nodes.size} 个节点"
+                            },
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    DelayBadge(if (up) state.delays[p.selected] else vm.tcp[p.selected])
-                    Glyph(5, edge = 18)
+                    val delay = if (up) state.delays[p.selected] else vm.tcp[p.selected]
+                    if (delay != null) DelayBadge(delay)
+                    Text("查看节点", color = colors.primary, fontSize = 14.sp)
+                    Glyph(5, color = colors.primary, edge = 16)
                 }
             }
             Panel(padding = 12) {

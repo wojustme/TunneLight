@@ -36,7 +36,7 @@ class Echo(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b"TunneLight-local-check\n")
 
 
-def fixtures(folder, box):
+def fixtures(folder, box, format_name="base64"):
     def output(*args, data=None):
         return subprocess.check_output(args, cwd=folder, input=data)
 
@@ -44,7 +44,7 @@ def fixtures(folder, box):
            "-subj", "/CN=test.example", "-keyout", "test.key", "-out", "test.crt")
     pem = output("openssl", "x509", "-in", "test.crt", "-pubkey", "-noout")
     der = output("openssl", "pkey", "-pubin", "-outform", "DER", data=pem)
-    pin = b64(hashlib.sha256(der).digest())
+    pin_digest = hashlib.sha256(der).digest()
     private, public = [line.split()[-1] for line in
                        output(box, "generate", "reality-keypair").decode().splitlines() if line.strip()]
     uid, password = str(uuid.uuid4()), secrets.token_hex(12)
@@ -70,6 +70,24 @@ def fixtures(folder, box):
                       dict(action="reject")]))
     (folder / "test.json").write_text(json.dumps(config))
     output(box, "check", "-c", "test.json")
+    if format_name == "sing-box":
+        outbounds = [
+            dict(tag="Shadowsocks", method=cipher, password=password),
+            dict(tag="VLESS", uuid=uid),
+            dict(tag="VMess", uuid=uid, security="auto", alter_id=0),
+            dict(tag="Trojan", password=password, tls=dict(
+                tls, certificate_public_key_sha256=base64.b64encode(pin_digest).decode())),
+            dict(tag="Reality", uuid=uid, flow=flow, tls=dict(
+                tls, utls=dict(enabled=True, fingerprint="chrome"),
+                reality=dict(enabled=True, public_key=public, short_id="aabbccdd"))),
+        ]
+        for outbound, inbound in zip(outbounds, entries):
+            outbound.update(type=inbound["type"], server=LOOP, server_port=inbound["listen_port"])
+        subscription = json.dumps(dict(outbounds=outbounds), separators=(",", ":"))
+        (folder / "client.json").write_text(subscription)
+        output(box, "check", "-c", "client.json")
+        return subscription
+    pin = b64(pin_digest)
     vm = dict(ps="VMess", add=LOOP, port=23943, id=uid, net="tcp")
     return b64("\n".join([
         f"ss://{b64(cipher+':'+password)}@{LOOP}:23941#Shadowsocks",
@@ -85,7 +103,12 @@ def main():
     parser.add_argument("mode", choices=["check", "serve", "probe"])
     parser.add_argument("--box", default="sing-box")
     parser.add_argument("--serial", default=os.getenv("ANDROID_SERIAL", ""))
+    parser.add_argument("--format", choices=["base64", "sing-box"], default="base64")
+    parser.add_argument("--output", type=Path,
+                        help="Write the disposable subscription to a new private file")
     args = parser.parse_args()
+    if args.mode == "probe" and args.output:
+        parser.error("Only check and serve can generate a subscription")
     if args.mode != "check" and not re.fullmatch(r"emulator-\d+", args.serial):
         parser.error("Specify an isolated test emulator using --serial emulator-NNNN")
 
@@ -107,7 +130,12 @@ def main():
         parser.error("Specify a sing-box executable using --box")
     box = str(Path(box).resolve())
     with tempfile.TemporaryDirectory(prefix="tunnelight-") as tmp:
-        subscription = fixtures(Path(tmp), box)
+        subscription = fixtures(Path(tmp), box, args.format)
+        if args.output:
+            # Never overwrite an existing path or expose credentials in captured logs.
+            with os.fdopen(os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
+                           "w") as stream:
+                stream.write(subscription + "\n")
         if args.mode == "check":
             print("Local fixture configuration OK")
             return
@@ -123,8 +151,11 @@ def main():
                     spec = f"tcp:{port}"
                     adb("reverse", "--no-rebind", spec, spec)
                     forwards.append(spec)
-                print("一次性测试订阅，粘贴到模拟器的导入框。按 Ctrl+C 结束。", flush=True)
-                print(subscription, flush=True)
+                if args.output:
+                    print(f"测试订阅已写入 {args.output}。按 Ctrl+C 结束。", flush=True)
+                else:
+                    print("一次性测试订阅，粘贴到模拟器的导入框。按 Ctrl+C 结束。", flush=True)
+                    print(subscription, flush=True)
                 core.wait()
             except KeyboardInterrupt:
                 pass

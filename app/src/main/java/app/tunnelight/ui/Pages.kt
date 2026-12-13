@@ -2,18 +2,23 @@ package app.tunnelight.ui
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -28,12 +33,13 @@ internal fun Toggle(
     label: String,
     value: Boolean,
     description: String = "",
+    enabled: Boolean = true,
     update: (Boolean) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 48.dp)
-            .toggleable(value, role = Role.Switch, onValueChange = update),
+            .toggleable(value, enabled = enabled, role = Role.Switch, onValueChange = update),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -41,7 +47,7 @@ internal fun Toggle(
             Text(label, fontSize = 15.sp)
             if (description.isNotBlank()) Caption(description)
         }
-        Switch(checked = value, onCheckedChange = null)
+        Switch(checked = value, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -181,49 +187,125 @@ internal fun ActivityList(vm: LightModel, modifier: Modifier) {
 }
 
 @Composable
+private fun SubscriptionCard(
+    group: NodeGroup,
+    current: Node?,
+    expanded: Boolean,
+    vm: LightModel,
+    toggle: () -> Unit,
+) {
+    val src = group.source
+    val count = group.nodes.size
+    val action = if (expanded) "收起节点" else "查看节点"
+    Panel(padding = 14) {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+                .clickable(role = Role.Button, onClickLabel = action, onClick = toggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    group.title,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val update = src?.let { " · " + clock(it.updated, "MM-dd HH:mm") + " 更新" }.orEmpty()
+                Caption("$count 个节点$update")
+            }
+            Text(action, fontSize = 14.sp, color = colors.primary, fontWeight = FontWeight.Medium)
+            Glyph(if (expanded) 10 else 9, color = colors.primary, edge = 18)
+        }
+        if (current != null && !expanded) {
+            Text(
+                "主节点 · ${current.name}",
+                fontSize = 14.sp,
+                color = colors.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (src != null && src.total > 0 && src.used >= 0) {
+            LinearProgressIndicator(
+                progress = { (src.used.toFloat() / src.total).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(5.dp),
+            )
+        }
+        if (src != null) {
+            val usage = buildList {
+                if (src.used >= 0) add("已用 " + bytes(src.used))
+                if (src.total > 0) add("共 " + bytes(src.total))
+                if (src.expires > 0) add(clock(src.expires * 1000L, "yyyy-MM-dd") + " 到期")
+            }
+            if (usage.isNotEmpty()) Caption(usage.joinToString(" · "))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (count > 0) {
+                TextButton(
+                    enabled = !vm.busy,
+                    onClick = { vm.sheet = Sheet.Nodes(group.id, scoped = true) },
+                ) {
+                    Text("搜索与测速")
+                }
+            }
+            if (src != null) {
+                TextButton(
+                    enabled = !vm.busy,
+                    onClick = {
+                        vm.preview(src.url, refresh = true, requestSingBox = src.requestSingBox)
+                    },
+                ) {
+                    Text("刷新订阅")
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(enabled = !vm.busy, onClick = { vm.sheet = Sheet.Remove(group.id) }) {
+                Text("移除", color = colors.error)
+            }
+        }
+        if (expanded && count == 0) Caption("暂无可用节点，请刷新订阅。")
+    }
+}
+
+@Composable
 internal fun Preferences(vm: LightModel, modifier: Modifier, alerts: () -> Unit) {
     val context = LocalContext.current
     val p = vm.profile
-    val nodeCounts = remember(p.nodes) { p.nodes.groupingBy { it.origin }.eachCount() }
+    val groups = rememberNodeGroups(p)
+    val current = rememberCurrentNode(p)
+    val listState = rememberLazyListState()
+    val groupIds = remember(groups) { groups.map { it.id } }
+    var expanded by rememberSaveable(groupIds) { mutableStateOf<String?>(null) }
+    BackHandler(expanded != null && vm.sheet == null) {
+        listState.requestScrollToItem(groupIds.indexOf(expanded).coerceAtLeast(0))
+        expanded = null
+    }
+    val delays = if (expanded == null) emptyMap() else nodeDelays(vm)
     LazyColumn(
         modifier,
+        state = listState,
         contentPadding = PaddingValues(top = 4.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val manual = nodeCounts[MANUAL_ORIGIN] ?: 0
-        if (p.nodes.isEmpty())
+        if (groups.isEmpty())
             item { Panel { Entry("添加节点或订阅", "支持扫码和粘贴导入") { vm.sheet = Sheet.Add } } }
-        if (manual > 0)
-            item {
-                Panel {
-                    Entry("本地导入 · $manual 个节点", "查看列表和测速") { vm.sheet = Sheet.Nodes }
-                    TextButton(onClick = { vm.sheet = Sheet.Remove(MANUAL_ORIGIN) }) {
-                        Text("移除本地节点", color = colors.error)
-                    }
+        for ((index, group) in groups.withIndex()) {
+            val open = expanded == group.id
+            item(key = group.id, contentType = "subscription") {
+                SubscriptionCard(group, current?.takeIf { it.origin == group.id }, open, vm) {
+                    expanded = if (open) null else group.id
+                    // Earlier rows disappear when another group opens. Target the
+                    // header's index in the next layout, not its old screen position.
+                    listState.requestScrollToItem(index)
                 }
             }
-        items(p.sources, key = { it.id }) { src ->
-            Panel {
-                Text(src.title, fontWeight = FontWeight.Bold)
-                val count = nodeCounts[src.id] ?: 0
-                Caption("$count 个节点 · 更新于 " + clock(src.updated, "MM-dd HH:mm"))
-                if (src.total > 0 && src.used >= 0) {
-                    LinearProgressIndicator(
-                        progress = { (src.used.toFloat() / src.total).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                    )
-                }
-                Caption("已用 " + bytes(src.used) + " / " + bytes(src.total))
-                Caption(
-                    "到期日 " +
-                        if (src.expires > 0) clock(src.expires * 1000L, "yyyy-MM-dd") else "未提供"
-                )
-                Row {
-                    TextButton(enabled = !vm.busy, onClick = { vm.preview(src.url, true) }) {
-                        Text("刷新订阅")
-                    }
-                    TextButton(onClick = { vm.sheet = Sheet.Remove(src.id) }) {
-                        Text("移除", color = colors.error)
+            if (open) {
+                items(group.nodes, key = { it.id }, contentType = { "node" }) { node ->
+                    NodeChoice(node, node.id == p.selected, delays[node.id], !vm.busy) {
+                        vm.selectNode(node.id)
                     }
                 }
             }

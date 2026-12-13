@@ -117,7 +117,14 @@ data class Node(
                         "transport",
                         "headers" -> value is JSONObject
                         "server_port",
-                        "alter_id" -> value is Number
+                        "alter_id",
+                        "max_early_data" -> value is Number
+                        "alpn" ->
+                            value is JSONArray && value.length() in 1..16 &&
+                                (0 until value.length()).all { i ->
+                                    val protocol = value.get(i)
+                                    protocol is String && protocol.toByteArray().size in 1..255
+                                }
                         "enabled" -> value == true
                         else -> value is String
                     }
@@ -139,6 +146,8 @@ data class Node(
                 "security",
                 "alter_id",
                 "flow",
+                "network",
+                "packet_encoding",
                 "password",
                 "method",
                 "tls",
@@ -148,6 +157,7 @@ data class Node(
                 limitKeys(
                     "enabled",
                     "server_name",
+                    "alpn",
                     "certificate_public_key_sha256",
                     "utls",
                     "reality",
@@ -157,10 +167,22 @@ data class Node(
                 optJSONObject("reality")?.limitKeys("enabled", "public_key", "short_id")
             }
             out.optJSONObject("transport")?.apply {
-                limitKeys("type", "path", "headers", "host", "service_name")
+                limitKeys(
+                    "type", "path", "headers", "host", "service_name",
+                    "max_early_data", "early_data_header_name",
+                )
                 require(getString("type") in setOf("ws", "httpupgrade", "grpc"))
+                if (has("max_early_data") || has("early_data_header_name")) {
+                    require(getString("type") == "ws")
+                    require(optLong("max_early_data", 0) in 0..65535)
+                    if (has("early_data_header_name"))
+                        require(getString("early_data_header_name").matches(Regex("[A-Za-z0-9-]{1,128}")))
+                }
                 optJSONObject("headers")?.limitKeys("Host")
             }
+            if (out.has("network")) require(out.getString("network") in listOf("tcp", "udp"))
+            if (out.has("packet_encoding"))
+                require(out.getString("packet_encoding") in listOf("packetaddr", "xudp"))
             require(out.getInt("server_port") in 1..65535)
             val host = out.getString("server")
             if (!isIp(host)) Match.EXACT.normalize(host)
@@ -184,6 +206,7 @@ data class Source(
     val used: Long = -1,
     val total: Long = -1,
     val expires: Long = -1,
+    val requestSingBox: Boolean = false,
 ) {
     val id = url.key()
     val title
@@ -196,6 +219,7 @@ data class Source(
             "used" to used,
             "total" to total,
             "expires" to expires,
+            "requestSingBox" to requestSingBox,
         )
 }
 
@@ -231,12 +255,27 @@ data class Profile(
         val merged =
             nodes.filterNot { it.id in ids || (src != null && it.origin == src.id) } + batch.nodes
         require(merged.size <= MAX_NODES)
+        val previous = current
+        val nextSelected =
+            when {
+                selected == AUTO || selected in ids -> selected
+                previous == null -> merged.first().id
+                previous.origin != src?.id -> selected
+                // Rotating credentials changes the ID. Stay within the refreshed subscription.
+                else ->
+                    batch.nodes.firstOrNull {
+                        it.name == previous.name && it.protocol == previous.protocol
+                    }?.id ?: batch.nodes.first().id
+            }
         return copy(
             nodes = merged,
-            sources = if (src == null) sources else sources.filterNot { it.id == src.id } + src,
-            selected =
-                selected.takeIf { it == AUTO || merged.any { n -> n.id == it } }
-                    ?: merged.first().id,
+            sources =
+                when {
+                    src == null -> sources
+                    sources.none { it.id == src.id } -> sources + src
+                    else -> sources.map { if (it.id == src.id) src else it }
+                },
+            selected = nextSelected,
         )
     }
 
@@ -307,6 +346,7 @@ data class Profile(
                                 it.getLong("used"),
                                 it.getLong("total"),
                                 it.getLong("expires"),
+                                it.optBoolean("requestSingBox", false),
                             )
                         },
                         getString("selected"),

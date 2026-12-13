@@ -22,6 +22,12 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sing-box" android:host="import-remote-profile" />
+            </intent-filter>
         </activity>
         <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" android:screenOrientation="unspecified" tools:replace="android:screenOrientation"/>
         <!-- An authorized VPN is eligible for systemExempted. The lint check only recognizes alarm permissions. -->

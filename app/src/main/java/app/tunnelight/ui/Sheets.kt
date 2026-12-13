@@ -3,10 +3,13 @@ package app.tunnelight.ui
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -14,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,7 +39,12 @@ internal fun SheetContent(vm: LightModel, sheet: Sheet, scan: () -> Unit, file: 
         when (sheet) {
             Sheet.Add -> "导入节点"
             is Sheet.Preview -> "确认导入"
-            Sheet.Nodes -> "选择主节点"
+            is Sheet.Nodes ->
+                when {
+                    !sheet.scoped -> "选择主节点"
+                    sheet.origin == MANUAL_ORIGIN -> "本地节点"
+                    else -> "订阅节点"
+                }
             is Sheet.Edit -> if (sheet.index >= 0) "修改分流规则" else "添加分流规则"
             Sheet.Apps -> "分应用代理"
             is Sheet.Remove -> "移除节点"
@@ -65,7 +74,7 @@ internal fun SheetContent(vm: LightModel, sheet: Sheet, scan: () -> Unit, file: 
             }
         }
         when (sheet) {
-            Sheet.Nodes -> Picker(vm, p)
+            is Sheet.Nodes -> Picker(vm, p, sheet)
             Sheet.Apps -> AppSelection(vm, p)
             else ->
                 Column(
@@ -73,57 +82,15 @@ internal fun SheetContent(vm: LightModel, sheet: Sheet, scan: () -> Unit, file: 
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     when (sheet) {
-                        Sheet.Add -> {
-                            val context = LocalContext.current
-                            Caption("粘贴单节点链接、HTTPS 订阅地址、Base64 或 Clash YAML。只导入节点，保留本地规则。")
-                            OutlinedTextField(
-                                vm.pendingInput,
-                                {
-                                    vm.pendingInput = it
-                                    vm.importError = ""
-                                },
-                                Modifier.fillMaxWidth(),
-                                label = { Text("节点或订阅") },
-                                minLines = 3,
-                                maxLines = 5,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            )
-                            Row {
-                                TextButton(
-                                    onClick = {
-                                        val clip =
-                                            context
-                                                .getSystemService(ClipboardManager::class.java)
-                                                .primaryClip
-                                        val text =
-                                            if (clip != null && clip.itemCount > 0)
-                                                clip.getItemAt(0).text?.toString()
-                                            else null
-                                        if (text.isNullOrBlank()) vm.importError = "剪贴板中没有文本"
-                                        else {
-                                            vm.pendingInput = text
-                                            vm.importError = ""
-                                        }
-                                    }
-                                ) {
-                                    Text("从剪贴板粘贴")
-                                }
-                                TextButton(onClick = scan) { Text("扫描二维码") }
-                            }
-                            if (vm.importError.isNotBlank()) Hint(vm.importError)
-                            Primary(
-                                if (vm.busy) "正在校验…" else "校验并预览",
-                                !vm.busy && vm.pendingInput.isNotBlank(),
-                            ) {
-                                vm.preview(vm.pendingInput)
-                            }
-                        }
+                        Sheet.Add -> ImportForm(vm, scan)
                         is Sheet.Preview -> {
                             val batch = sheet.batch
                             val lost = sheet.lostBindings
                             Caption(
                                 (batch.source?.title ?: "本地导入") + " · " + batch.nodes.size + " 个节点"
                             )
+                            if (batch.singBox)
+                                Caption("已识别 sing-box JSON。仅导入代理节点，不替换本地 DNS、规则或分组策略。")
                             if (batch.skipped > 0) Hint("已跳过 " + batch.skipped + " 条不支持或无效的记录")
                             if (lost > 0) Hint("$lost 条规则绑定的节点将被移除，改用默认代理")
                             batch.nodes.take(6).forEach {
@@ -138,8 +105,12 @@ internal fun SheetContent(vm: LightModel, sheet: Sheet, scan: () -> Unit, file: 
                             if (batch.source != null) Caption("确认后会替换同一订阅的节点。本地规则不变。")
                             Primary("确认导入", !vm.busy) {
                                 vm.close()
-                                vm.tab = 0
-                                vm.change(sheet.merged, "节点已导入", true)
+                                if (!sheet.refresh) vm.tab = 0
+                                vm.change(
+                                    sheet.merged,
+                                    if (sheet.refresh) "订阅已更新" else "节点已导入",
+                                    true,
+                                )
                             }
                         }
                         is Sheet.Edit -> Editor(vm, sheet, p)
@@ -200,27 +171,131 @@ internal fun SheetContent(vm: LightModel, sheet: Sheet, scan: () -> Unit, file: 
 }
 
 @Composable
-private fun ColumnScope.Picker(vm: LightModel, p: Profile) {
-    var source by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf(false) }
-    val up = vm.tunnel.stage == Stage.UP
-    val delays = if (up) vm.tunnel.delays else vm.tcp
-    val group = remember(p.nodes, source) { p.nodes.forSource(source) }
-    DisposableEffect(vm, source, vm.tunnel.stage.active) { onDispose { vm.cancelTcpTest() } }
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun ImportForm(vm: LightModel, scan: () -> Unit) {
+    val context = LocalContext.current
+    val ready = !vm.busy && !vm.loading
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.previewFile(uri)
+    }
+    Caption("支持 HTTPS 订阅、节点链接、Base64、Clash YAML 和 sing-box JSON。只导入节点，保留本地规则。")
+    OutlinedTextField(
+        vm.pendingInput,
+        {
+            vm.pendingInput = it
+            vm.importError = ""
+        },
+        Modifier.fillMaxWidth(),
+        label = { Text("节点、订阅地址或配置文本") },
+        enabled = ready,
+        minLines = 3,
+        maxLines = 5,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(
+            enabled = ready,
+            onClick = {
+                val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
+                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                if (text.isNullOrBlank()) vm.importError = "剪贴板中没有文本"
+                else {
+                    vm.pendingInput = text
+                    vm.importError = ""
+                }
+            }
+        ) {
+            Text("粘贴")
+        }
+        TextButton(enabled = ready, onClick = scan) { Text("扫码") }
+        TextButton(
+            enabled = ready,
+            onClick = {
+                picker.launch(
+                    arrayOf("application/json", "text/*", "application/octet-stream")
+                )
+            },
+        ) { Text("选择文件") }
+    }
+    if (vm.pendingInput.trimStart().startsWith("https://", true)) {
+        Toggle(
+            "请求 sing-box 格式",
+            vm.requestSingBox,
+            "适用于按客户端类型返回配置的订阅服务。",
+            enabled = ready,
+        ) { vm.requestSingBox = it }
+    }
+    if (vm.importError.isNotBlank()) Hint(vm.importError)
+    Primary(
+        if (vm.busy) "正在校验…" else "校验并预览",
+        ready && vm.pendingInput.isNotBlank(),
     ) {
-        val sources = linkedMapOf("" to "全部")
-        if (p.nodes.any { it.origin == MANUAL_ORIGIN }) sources[MANUAL_ORIGIN] = "本地"
-        p.sources.forEach { sources[it.id] = it.title }
-        sources.forEach { (id, title) ->
-            FilterChip(source == id, { source = id }, label = { Text(title) })
+        vm.preview(vm.pendingInput, requestSingBox = vm.requestSingBox)
+    }
+}
+
+@Composable
+private fun ColumnScope.Picker(vm: LightModel, p: Profile, sheet: Sheet.Nodes) {
+    var source by remember(sheet) { mutableStateOf(sheet.origin) }
+    var sort by remember(sheet) { mutableStateOf(false) }
+    var query by remember(sheet) { mutableStateOf("") }
+    val stage by remember(vm) { derivedStateOf { vm.tunnel.stage } }
+    val up = stage == Stage.UP
+    val delays = nodeDelays(vm)
+    val groups = rememberNodeGroups(p)
+    val group = remember(groups, source) { groups.firstOrNull { it.id == source } }
+    val nodes = if (source.isEmpty()) p.nodes else group?.nodes.orEmpty()
+    val matches = remember(nodes, query) { nodes.matchingNodes(query) }
+    val visible = remember(matches, sort, if (sort) delays else null) {
+        if (sort) matches.sortedBy { delays[it.id]?.takeIf { ms -> ms > 0 } ?: Int.MAX_VALUE }
+        else matches
+    }
+    DisposableEffect(vm, source, stage.active) { onDispose { vm.cancelTcpTest() } }
+    if (sheet.scoped || groups.size == 1) {
+        val selectedGroup = if (source.isEmpty()) groups.singleOrNull() else group
+        Text(
+            selectedGroup?.title ?: "已移除",
+            maxLines = 2,
+            color = colors.primary,
+            fontWeight = FontWeight.Medium,
+            overflow = TextOverflow.Ellipsis,
+        )
+    } else {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(source.isEmpty(), { source = "" }, label = { Text("全部") })
+            // Keep the initially selected subscription in view, even with many sources.
+            val ordered = remember(groups, sheet.origin) { groups.sortedBy { it.id != sheet.origin } }
+            ordered.forEach { entry ->
+                FilterChip(
+                    source == entry.id,
+                    { source = entry.id },
+                    label = { Text(entry.title, maxLines = 1) },
+                )
+            }
         }
     }
+    OutlinedTextField(
+        query,
+        { query = it },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        placeholder = { Text("搜索节点名称或协议") },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { query = "" },
+                    modifier = Modifier.semantics { contentDescription = "清空搜索" },
+                ) { Glyph(8, edge = 18) }
+            }
+        },
+    )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { sort = !sort }) { Text(if (sort) "按原顺序" else "按延迟排序") }
+        Caption(if (query.isBlank()) "${nodes.size} 个节点" else "${matches.size} / ${nodes.size}")
         Spacer(Modifier.weight(1f))
+        TextButton(onClick = { sort = !sort }) { Text(if (sort) "按原顺序" else "按延迟排序") }
         if (up) {
             TextButton(enabled = !vm.proxyTesting, onClick = vm::testProxy) {
                 Text(if (vm.proxyTesting) "检测中…" else "代理测速")
@@ -229,43 +304,52 @@ private fun ColumnScope.Picker(vm: LightModel, p: Profile) {
             TextButton(onClick = vm::cancelTcpTest) { Text("取消测速") }
         } else {
             TextButton(
-                enabled = !vm.tunnel.stage.active && group.isNotEmpty(),
+                enabled = !stage.active && nodes.isNotEmpty(),
                 onClick = { vm.testTcp(source) },
-            ) {
-                Text("TCP 测速")
-            }
+            ) { Text("TCP 测速") }
         }
     }
     Caption(
         when {
-            up -> "经代理发起请求。未返回结果的节点显示未测速。"
-            vm.tcpTesting -> "已检测 ${group.count { it.id in delays }} / ${group.size} 个节点，关闭列表将停止测速。"
-            else -> "仅测当前分组的 TCP 握手时间，无法验证代理是否可用。"
+            up -> "代理测速会测试所有分组的节点。"
+            vm.tcpTesting -> "已检测 ${nodes.count { it.id in delays }} / ${nodes.size} 个节点，关闭列表将停止测速。"
+            else -> "TCP 测速只检查组内节点的端口连通性。"
         }
     )
-    val nodes =
-        remember(group, sort, delays) {
-            if (sort) group.sortedBy { delays[it.id]?.takeIf { ms -> ms > 0 } ?: Int.MAX_VALUE }
-            else group
-        }
-    LazyColumn(
-        Modifier.weight(1f, fill = false),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Choice(p.selected == AUTO, "自动选择低延迟节点", "所有订阅 · 每 10 分钟检查", null) {
-                vm.close()
-                vm.change(p.copy(selected = AUTO), "已选择自动模式")
+    key(source, query) {
+        LazyColumn(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!sheet.scoped && query.isBlank()) {
+                item(key = AUTO) {
+                    Choice(p.selected == AUTO, "自动选择低延迟节点", "所有分组 · 每 10 分钟检查", null, !vm.busy) {
+                        vm.close()
+                        vm.selectNode(AUTO)
+                    }
+                }
             }
-        }
-        items(nodes, key = { it.id }) { node ->
-            Choice(p.selected == node.id, node.name, node.protocol.uppercase(), delays[node.id]) {
-                vm.close()
-                if (node.id != p.selected) vm.change(p.copy(selected = node.id), "主节点已保存")
+            if (visible.isEmpty()) {
+                item { Caption(if (nodes.isEmpty()) "该分组暂无节点" else "没有匹配的节点，请更换关键词。") }
+            }
+            items(visible, key = { it.id }) { node ->
+                NodeChoice(node, p.selected == node.id, delays[node.id], !vm.busy) {
+                    vm.close()
+                    vm.selectNode(node.id)
+                }
             }
         }
     }
 }
+
+@Composable
+internal fun NodeChoice(
+    node: Node,
+    selected: Boolean,
+    delay: Int?,
+    enabled: Boolean,
+    click: () -> Unit,
+) = Choice(selected, node.name, node.protocol.uppercase(), delay, enabled, click)
 
 @Composable
 private fun Choice(
@@ -273,21 +357,23 @@ private fun Choice(
     name: String,
     detail: String,
     delay: Int?,
+    enabled: Boolean,
     click: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth()
-            .background(if (selected) colors.primaryContainer else colors.background, shape)
+            .background(if (selected) colors.primaryContainer else colors.surface, shape)
             .border(1.dp, if (selected) colors.primary else colors.outlineVariant, shape)
-            .clickable(onClick = click)
-            .padding(14.dp),
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = click)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        RadioButton(selected, onClick = null, enabled = enabled)
         Column(Modifier.weight(1f)) {
             Text(
-                (if (selected) "✓  " else "") + name,
+                name,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
