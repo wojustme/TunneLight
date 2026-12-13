@@ -39,8 +39,8 @@ scripts/package-test.sh
 
 ## 维护者发布流程
 
-1. 修改 [gradle.properties](gradle.properties) 中的 `androidVersionName` 并递增 `androidVersionCode`。版本名采用三段数字，例如 0.1.2。
-2. 在 `docs/releases/v0.1.2.md` 编写说明。缺少说明文件时采用 GitHub 自动生成的发布记录。
+1. 修改 [gradle.properties](gradle.properties) 中的 `androidVersionName` 并递增 `androidVersionCode`。版本名采用三段数字，例如 0.1.3。
+2. 在 `docs/releases/vX.Y.Z.md` 编写对应版本的说明，可参考 [v0.1.2](docs/releases/v0.1.2.md)。缺少说明文件时采用 GitHub 自动生成的发布记录。
 3. 合入 main 并检查构建结果。在待发布的提交上执行以下命令。请勿重复使用或移动已发布的标签。
 
 ```sh

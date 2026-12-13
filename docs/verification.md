@@ -2,6 +2,16 @@
 
 [回到工程](../README.md)　·　[研发里程碑](plan.md)　·　[交互图](interactions.html)　·　[浏览器原型](prototype.html)
 
+## 0.1.2 订阅分组与 sing-box 导入
+
+2026-12-13，使用 JDK 17 构建 Debug 和开启 R8 的 Release。38 项单元测试全部通过。Lint 结果为 0 个错误、3 个警告，涉及屏幕方向、ChromeOS 架构和旧系统的备份配置。使用项目对应的 sing-box 内核校验规则分流、全局代理、全局直连、sing-box 导入和 Shadowsocks 2022 共 5 份生成配置。
+
+- **分组与刷新**　在 Android 15 arm64 模拟器上用两份同域名演示订阅和一组本地节点验证分组、搜索、单组测速、选择和重启。单元测试覆盖刷新时的顺序变化、改名、改密、节点移除及保留其他分组选择。
+- **JSON 与链接**　在模拟器上导入含 5 个代理节点和 2 个非代理出口的文件，确认[预览](screens/sing-box-import.png)显示跳过条目数。冷启动和前台打开 sing-box 链接都需用户确认。HTTPS 格式选择、用量和刷新通过模拟响应验证，未接入真实订阅服务。
+- **隧道转发**　在下文的本机回环测试中，使用 `--format sing-box --output demo.json` 生成一次性配置。将文件导入模拟器后，依次选择 Shadowsocks、VLESS、VMess、Trojan 和 VLESS Reality / Vision，逐次运行 `probe`，均收到 HTTP 200。测试文件含临时凭据，用后应删除。
+
+以上测试使用演示数据和本机回环服务，未覆盖真机切网、长期耗电或所有第三方配置组合。
+
 ## 0.1.1 后台内存对照
 
 2026-12-13，在同一台 Android 15 AOSP arm64-v8a 模拟器上对比 0.1.0 官方 APK 与 0.1.1 本地签名 R8 构建。采用下文的本机回环服务和相同设置，依次选择 Shadowsocks、VLESS、VMess、Trojan 和 VLESS Reality / Vision，每个节点都请求一次。再从诊断页拦截测试 IP，确认无法回显，撤销后确认恢复。回到连接页，按 Home 键，保持 VPN 连接。

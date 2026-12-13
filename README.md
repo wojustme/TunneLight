@@ -15,7 +15,7 @@ TunneLight 是一款基于 Kotlin、Jetpack Compose 和 sing-box 的 Android VPN
 支持 Android 10 及以上的 **arm64-v8a** 设备。应用不提供节点或订阅服务，需要自行准备可信的节点配置。
 
 1. 从 [Releases](https://github.com/wojustme/TunneLight/releases) 下载名称以 `-arm64-v8a.apk` 结尾的安装包。每个版本同时提供 `SHA256SUMS`。
-2. 点击“导入节点”，粘贴链接、Base64 列表、Clash YAML 或 HTTPS 订阅地址，也可以扫描二维码。[核对导入预览](docs/screens/import.png)后确认。
+2. 点击“导入节点”，粘贴链接、Base64 列表、Clash YAML、sing-box JSON 或 HTTPS 订阅地址，也可以选择配置文件或扫描二维码。[核对导入预览](docs/screens/import.png)后确认。
 3. 点击首页圆环，允许系统 VPN 请求。取消授权会保留节点。页面显示“隧道已建立”后，可以在[节点列表](docs/screens/nodes.png)测速或发送实际请求验证出口。
 4. 在“规则分流”模式下打开“诊断”，点一条连接记录并[编辑规则](docs/screens/editor.png)。重新访问目标以验证出口，改错时点击“撤销”。旧记录保留当时的实际出口。
 
@@ -31,6 +31,18 @@ TunneLight 是一款基于 Kotlin、Jetpack Compose 和 sing-box 的 Android VPN
 | [设置](docs/screens/settings.png) | 管理订阅、手动刷新、查看用量和到期日，设置 IPv6、FakeIP，导出和恢复加密备份。 |
 
 支持 Shadowsocks、Trojan、VMess、VLESS（含 Reality / Vision），以及部分 WebSocket、HTTPUpgrade 和 gRPC 参数。Clash YAML 只读取 `proxies`，保留自己的规则。预览会显示跳过的条目数。界面跟随系统切换[深色模式](docs/screens/dark.png)。
+
+## 订阅分组与 sing-box 导入
+
+从 [v0.1.2](https://github.com/wojustme/TunneLight/releases/tag/v0.1.2) 起，在“设置”里[展开订阅](docs/screens/subscription-nodes.png)，可以直接查看和选择节点。同一域名下的多个订阅用序号区分。点击“搜索与测速”可按名称或协议搜索，断开 VPN 后还能对该组节点做 TCP 测速。
+
+- **订阅地址**　粘贴 HTTPS 链接。若服务商按客户端返回不同格式，打开“请求 sing-box 格式”。刷新订阅会沿用这个选择。通过 `sing-box://import-remote-profile` 链接打开时，先核对目标地址，再点击“校验并预览”。
+- **本地配置**　点击“选择文件”打开 JSON，也可粘贴配置文本。支持含顶层 `outbounds` 的配置、节点数组、单个节点和 Base64 包装的 JSON。文件导入的节点归入“本地导入”。
+- **确认导入**　在[预览页](docs/screens/sing-box-import.png)核对节点名称、协议与跳过的条目数。确认后，从首页点击“查看节点”即可切换主节点。
+
+导入器只提取上述四类代理节点。节点的 `tag` 用作显示名。原配置的 DNS、路由、入站和选择策略不会替换应用设置。选择器、直连出口、其他协议、依赖外部证书路径或要求关闭证书校验的节点会被跳过。若没有可用节点，原订阅保持不变。
+
+刷新时优先保留当前节点。若服务商更换密码等参数导致节点标识变化，应用会在原订阅中查找同名同协议节点。找不到时会选择该订阅返回的第一个可用节点。
 
 ## 数据与网络行为
 
